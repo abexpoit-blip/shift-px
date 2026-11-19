@@ -190,6 +190,153 @@ export async function verifyGoogleTokenLive(
   }
 }
 
+export type GoogleTokenQuotaInfo = {
+  planSlug: string;
+  isPremium: boolean;
+  isUnlimited: boolean;
+  limitType: "lifetime" | "daily" | "unlimited";
+  tokenLimit: number | null; // 1 for Free, 10 for 1m, 50 for 6m, 100 for 12m, null for Unlimited
+  tokensUsed: number;
+  tokensRemaining: number | null;
+  canMintToken: boolean;
+  rejectionReason?: string;
+};
+
+/**
+ * Checks exact quota for share.google tokens:
+ * - Free: 1 token lifetime max
+ * - 1-Month (premium_1m): 10 tokens/day
+ * - 6-Month (premium_6m): 50 tokens/day
+ * - 12-Month (premium_12m): 100 tokens/day
+ * - Unlimited / Admin: Unlimited
+ */
+export async function checkGoogleTokenQuota(userId: string): Promise<GoogleTokenQuotaInfo> {
+  const [{ data: profile }, { data: roleRow }] = await Promise.all([
+    supabaseAdmin
+      .from("profiles")
+      .select("plan_slug, plan_expires_at, premium_until")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .eq("role", "admin")
+      .maybeSingle(),
+  ]);
+
+  const isAdmin = roleRow?.role === "admin";
+  const rawPlan = String(profile?.plan_slug ?? "free").toLowerCase();
+  const isExpired = profile?.plan_expires_at && new Date(profile.plan_expires_at).getTime() < Date.now();
+  const planSlug = isExpired ? "free" : rawPlan;
+
+  const isUnlimited = isAdmin || planSlug === "unlimited" || planSlug === "lifetime";
+  if (isUnlimited) {
+    return {
+      planSlug,
+      isPremium: true,
+      isUnlimited: true,
+      limitType: "unlimited",
+      tokenLimit: null,
+      tokensUsed: 0,
+      tokensRemaining: null,
+      canMintToken: true,
+    };
+  }
+
+  const isPremium = planSlug.includes("premium") || planSlug === "monthly" || planSlug === "yearly";
+
+  if (!isPremium) {
+    // Free Tier: Lifetime maximum 1 share.google token link per user!
+    const [{ count: poolCount }, { count: shortsCount }] = await Promise.all([
+      (supabaseAdmin as any)
+        .from("google_token_pool")
+        .select("id", { count: "exact", head: true })
+        .eq("assigned_user_id", userId),
+      (supabaseAdmin as any)
+        .from("google_shorts")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .ilike("google_url", "%share.google%"),
+    ]);
+
+    const tokensUsed = Math.max(poolCount ?? 0, shortsCount ?? 0);
+    const tokenLimit = 1;
+    const canMintToken = tokensUsed < tokenLimit;
+    const tokensRemaining = Math.max(0, tokenLimit - tokensUsed);
+
+    return {
+      planSlug: "free",
+      isPremium: false,
+      isUnlimited: false,
+      limitType: "lifetime",
+      tokenLimit,
+      tokensUsed,
+      tokensRemaining,
+      canMintToken,
+      rejectionReason: canMintToken
+        ? undefined
+        : "Free accounts are limited to 1 official share.google token link. Please use Google search.app Direct Link (unlimited & 0 tokens) or upgrade to Premium for daily share.google tokens!",
+    };
+  }
+
+  // Premium Tier Daily Limits: 1m = 10/day, 6m = 50/day, 12m = 100/day
+  let dailyLimit = 10;
+  if (
+    planSlug === "premium_12m" ||
+    planSlug.includes("12m") ||
+    planSlug.includes("1y") ||
+    planSlug.includes("yearly")
+  ) {
+    dailyLimit = 100;
+  } else if (planSlug === "premium_6m" || planSlug.includes("6m")) {
+    dailyLimit = 50;
+  } else {
+    dailyLimit = 10;
+  }
+
+  const todayStart = new Date();
+  todayStart.setUTCHours(0, 0, 0, 0);
+
+  const [{ count: todayPoolCount }, { count: todayShortsCount }] = await Promise.all([
+    (supabaseAdmin as any)
+      .from("google_token_pool")
+      .select("id", { count: "exact", head: true })
+      .eq("assigned_user_id", userId)
+      .gte("assigned_at", todayStart.toISOString()),
+    (supabaseAdmin as any)
+      .from("google_shorts")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .ilike("google_url", "%share.google%")
+      .gte("created_at", todayStart.toISOString()),
+  ]);
+
+  const tokensUsed = Math.max(todayPoolCount ?? 0, todayShortsCount ?? 0);
+  const canMintToken = tokensUsed < dailyLimit;
+  const tokensRemaining = Math.max(0, dailyLimit - tokensUsed);
+  const planName = dailyLimit === 100 ? "12-Month" : dailyLimit === 50 ? "6-Month" : "1-Month";
+
+  return {
+    planSlug,
+    isPremium: true,
+    isUnlimited: false,
+    limitType: "daily",
+    tokenLimit: dailyLimit,
+    tokensUsed,
+    tokensRemaining,
+    canMintToken,
+    rejectionReason: canMintToken
+      ? undefined
+      : `Daily share.google token limit reached (${tokensUsed}/${dailyLimit} used today for ${planName} Plan). You can generate unlimited Google search.app Direct Links or upgrade for a higher daily quota!`,
+  };
+}
+
+export const getGoogleTokenQuotaFn = createServerFn({ method: "GET" }).handler(async () => {
+  const context = await getRequestAuth();
+  return checkGoogleTokenQuota(context.userId);
+});
+
 /**
  * Public/User & Admin 1-Click Generator for Google Short links
  */
@@ -235,6 +382,37 @@ export const generateGoogleShort = createServerFn({ method: "POST" })
       .trim()
       .replace(/^https?:\/\//, "")
       .replace(/\/$/, "");
+
+    const isTokenMintRequest =
+      data.mode === "token" || (data.googleService === "share_google" && !data.googleShareCode);
+
+    if (isTokenMintRequest) {
+      // 1. Enforce strict share.google token quotas:
+      // - Free user: 1 token lifetime
+      // - 1-Month (premium_1m): 10 tokens/day
+      // - 6-Month (premium_6m): 50 tokens/day
+      // - 12-Month (premium_12m): 100 tokens/day
+      // - Unlimited / Admin: Unlimited
+      const tokenQuota = await checkGoogleTokenQuota(userId);
+      if (!tokenQuota.canMintToken) {
+        throw new Error(
+          tokenQuota.rejectionReason || "You have reached your share.google token limit."
+        );
+      }
+
+      // 2. Pre-check Token Stock for selectedDomain before creating rows in DB
+      const { count: domainStock } = await (supabaseAdmin as any)
+        .from("google_token_pool")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "available")
+        .eq("domain", selectedDomain);
+
+      if ((domainStock ?? 0) === 0 && selectedDomain !== "dovtv.com") {
+        throw new Error(
+          `Token Pool is currently empty for ${selectedDomain}. Please select dovtv.com or use Google search.app Direct Link (instant active with 0 tokens)!`
+        );
+      }
+    }
 
     // Check if input is already an AdsPx short URL on built-in or active shortener/custom domain
     let isExistingShortener =
@@ -976,24 +1154,25 @@ export const getGoogleTokenPoolStatsFn = createServerFn({ method: "GET" }).handl
 
   const isAdmin = roleRow?.role === "admin";
 
-  const { count: availableCount } = await (supabaseAdmin as any)
-    .from("google_token_pool")
-    .select("*", { count: "exact", head: true })
-    .eq("status", "available");
-
-  const { count: assignedCount } = await (supabaseAdmin as any)
-    .from("google_token_pool")
-    .select("*", { count: "exact", head: true })
-    .eq("status", "assigned");
-
-  const { count: totalCount } = await (supabaseAdmin as any)
-    .from("google_token_pool")
-    .select("*", { count: "exact", head: true });
-
-  const { data: availableRows } = await (supabaseAdmin as any)
-    .from("google_token_pool")
-    .select("domain")
-    .eq("status", "available");
+  const [tokenQuota, { count: availableCount }, { count: assignedCount }, { count: totalCount }, { data: availableRows }] =
+    await Promise.all([
+      checkGoogleTokenQuota(userId),
+      (supabaseAdmin as any)
+        .from("google_token_pool")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "available"),
+      (supabaseAdmin as any)
+        .from("google_token_pool")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "assigned"),
+      (supabaseAdmin as any)
+        .from("google_token_pool")
+        .select("*", { count: "exact", head: true }),
+      (supabaseAdmin as any)
+        .from("google_token_pool")
+        .select("domain")
+        .eq("status", "available"),
+    ]);
 
   const byDomain: Record<string, number> = {};
   for (const row of availableRows || []) {
@@ -1007,6 +1186,7 @@ export const getGoogleTokenPoolStatsFn = createServerFn({ method: "GET" }).handl
     total: totalCount || 0,
     byDomain,
     isAdmin,
+    userQuota: tokenQuota,
   };
 });
 

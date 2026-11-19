@@ -63,6 +63,8 @@ function GoogleShortsPage() {
     staleTime: 10_000,
   });
 
+  const userQuota = (poolQ.data as any)?.userQuota;
+
   const clearPoolMut = useMutation({
     mutationFn: (status: "available" | "all") => clearPoolFn({ data: { status } }),
     onSuccess: (_res, status) => {
@@ -394,6 +396,56 @@ function GoogleShortsPage() {
             </div>
           )}
 
+          {/* User Token Quota Card */}
+          {userQuota && (
+            <div
+              className={`p-3.5 rounded-2xl border flex flex-col gap-1.5 transition-all ${
+                !userQuota.canMintToken
+                  ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                  : "bg-indigo-500/10 border-indigo-500/25 text-indigo-200"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 font-bold text-xs">
+                  <Zap className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+                  <span>
+                    {userQuota.isUnlimited
+                      ? "share.google Quota: Unlimited (Admin/Lifetime)"
+                      : userQuota.limitType === "lifetime"
+                      ? `share.google Limit: ${userQuota.tokensUsed}/1 Token Link Used (Free Lifetime)`
+                      : `${userQuota.tokenLimit === 100 ? "12-Month" : userQuota.tokenLimit === 50 ? "6-Month" : "1-Month"} Plan: ${userQuota.tokensUsed}/${userQuota.tokenLimit} Tokens Used Today`}
+                  </span>
+                </div>
+                <span
+                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                    !userQuota.canMintToken
+                      ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
+                      : "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
+                  }`}
+                >
+                  {userQuota.isUnlimited
+                    ? "Unlimited"
+                    : !userQuota.canMintToken
+                    ? "Limit Reached"
+                    : `${userQuota.tokensRemaining} Remaining`}
+                </span>
+              </div>
+              {!userQuota.canMintToken && (
+                <p className="text-[11px] text-amber-300/95 leading-relaxed mt-0.5">
+                  {userQuota.limitType === "lifetime" ? (
+                    <>
+                      ⚠️ Free tier allows only 1 share.google token link max. <strong>Recommended:</strong> Use the left column <strong>Google search.app Direct Link</strong> (Instant 302 • Unlimited &amp; 0 Tokens) or upgrade to Premium for daily tokens!
+                    </>
+                  ) : (
+                    <>
+                      ⚠️ Daily share.google token limit reached ({userQuota.tokensUsed}/{userQuota.tokenLimit} today). You can still generate unlimited <strong>Google search.app Direct Links</strong> (0 tokens) on the left, or upgrade for higher daily limits.
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="space-y-3.5">
             {/* Google Engine Indicator */}
             <div className="p-3 rounded-xl border border-indigo-500/25 bg-indigo-500/5 flex items-center justify-between">
@@ -465,6 +517,7 @@ function GoogleShortsPage() {
               disabled={
                 !tokenOfferUrl.trim() ||
                 generateMut.isPending ||
+                Boolean(userQuota && !userQuota.canMintToken) ||
                 (((poolQ.data as any)?.byDomain?.[tokenDomain] ?? (tokenDomain === "dovtv.com" ? poolQ.data?.available : 0) ?? 0) === 0)
               }
               onClick={() =>
@@ -480,6 +533,15 @@ function GoogleShortsPage() {
               {generateMut.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" /> Minting from Pool...
+                </>
+              ) : userQuota && !userQuota.canMintToken ? (
+                <>
+                  <AlertTriangle className="h-4 w-4 text-amber-300" />
+                  <span>
+                    {userQuota.limitType === "lifetime"
+                      ? "Free Token Limit Reached (1/1) · Use search.app"
+                      : `Daily Token Limit (${userQuota.tokensUsed}/${userQuota.tokenLimit}) · Use search.app`}
+                  </span>
                 </>
               ) : (((poolQ.data as any)?.byDomain?.[tokenDomain] ?? (tokenDomain === "dovtv.com" ? poolQ.data?.available : 0) ?? 0) === 0) ? (
                 <>

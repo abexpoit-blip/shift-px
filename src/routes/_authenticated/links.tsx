@@ -220,6 +220,7 @@ function LinksPage() {
     queryFn: () => getPoolStatsFn(),
     staleTime: 10_000,
   });
+  const userQuota = (poolQ.data as any)?.userQuota;
 
   const verifiedCustomDomains = useMemo(() => {
     return ((customDomainsQ.data?.domains as any[]) || []).filter((d: any) => d.verified);
@@ -538,6 +539,56 @@ function LinksPage() {
                   Uses official <span className="text-indigo-400 font-bold">share.google</span> token — pre-minted for your selected domain.
                 </p>
 
+                {/* User Token Quota Card */}
+                {userQuota && (
+                  <div
+                    className={`p-3 rounded-xl border flex flex-col gap-1 transition-all ${
+                      !userQuota.canMintToken
+                        ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                        : "bg-indigo-500/10 border-indigo-500/25 text-indigo-200"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 font-bold text-xs">
+                        <Zap className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+                        <span>
+                          {userQuota.isUnlimited
+                            ? "share.google Quota: Unlimited"
+                            : userQuota.limitType === "lifetime"
+                            ? `share.google Limit: ${userQuota.tokensUsed}/1 Used (Free Lifetime)`
+                            : `${userQuota.tokenLimit === 100 ? "12-Month" : userQuota.tokenLimit === 50 ? "6-Month" : "1-Month"} Plan: ${userQuota.tokensUsed}/${userQuota.tokenLimit} Today`}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                          !userQuota.canMintToken
+                            ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
+                            : "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
+                        }`}
+                      >
+                        {userQuota.isUnlimited
+                          ? "Unlimited"
+                          : !userQuota.canMintToken
+                          ? "Limit Reached"
+                          : `${userQuota.tokensRemaining} Left`}
+                      </span>
+                    </div>
+                    {!userQuota.canMintToken && (
+                      <p className="text-[11px] text-amber-300/95 leading-relaxed mt-0.5">
+                        {userQuota.limitType === "lifetime" ? (
+                          <>
+                            ⚠️ Free tier allows only 1 share.google token link max. Use <strong>Default Link</strong> on the left (unlimited) or visit <strong>Google Shorts</strong> for unlimited search.app links!
+                          </>
+                        ) : (
+                          <>
+                            ⚠️ Daily share.google limit reached ({userQuota.tokensUsed}/{userQuota.tokenLimit} today). Use Default Link or visit Google Shorts for unlimited search.app links.
+                          </>
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <form onSubmit={onTokenSubmit} className="space-y-3">
                   {/* Cloaking Domain Select */}
                   <div className="space-y-1.5">
@@ -592,6 +643,7 @@ function LinksPage() {
                     disabled={
                       tokenMut.isPending ||
                       !tokenAdsterra.trim() ||
+                      Boolean(userQuota && !userQuota.canMintToken) ||
                       (((poolQ.data as any)?.byDomain?.[tokenDomain] ?? (tokenDomain === "dovtv.com" ? poolQ.data?.available : 0) ?? 0) === 0)
                     }
                     className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-xs font-bold flex items-center justify-center gap-2 hover:opacity-90 shadow-lg shadow-indigo-500/20 transition-all disabled:opacity-50"
@@ -599,6 +651,15 @@ function LinksPage() {
                     {tokenMut.isPending ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" /> Minting from Pool...
+                      </>
+                    ) : userQuota && !userQuota.canMintToken ? (
+                      <>
+                        <AlertCircle className="h-4 w-4" />
+                        <span>
+                          {userQuota.limitType === "lifetime"
+                            ? "Free Token Limit Reached (1/1) · Use Default Link"
+                            : `Daily Token Limit (${userQuota.tokensUsed}/${userQuota.tokenLimit}) · Use Default Link`}
+                        </span>
                       </>
                     ) : (((poolQ.data as any)?.byDomain?.[tokenDomain] ?? (tokenDomain === "dovtv.com" ? poolQ.data?.available : 0) ?? 0) === 0) ? (
                       <>
