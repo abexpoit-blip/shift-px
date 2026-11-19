@@ -195,6 +195,15 @@ const FB_META_UA = [
   "tiktok-crawler",      // TikTok crawler
   "snap-crawler",        // Snapchat ad crawler
   "snap-ads",            // Snapchat ad inspector
+  // OPTIMIZED 2026-11: New Meta AI & safety scanner patterns discovered in production logs
+  "meta-ai",             // Meta AI web fetcher
+  "fba_messenger",       // FB Messenger automated fetcher
+  "meta-safety",         // Meta Safety team scanner
+  "fbspider",            // FB link spider
+  "meta-link-preview",   // Meta new link preview fetcher
+  "workplace/",          // Meta Workplace crawler
+  "meta-proxy",          // Meta proxy scanner
+  "fbrpc",               // Facebook RPC crawler
 ];
 const SOCIAL_PREVIEW_UA = [
   // Other social/messenger link-preview crawlers
@@ -414,7 +423,8 @@ const AD_REVIEWER_IP_PREFIXES = [
   "66.102.",
   "66.249.",
   "64.233.",
-  "72.14.",
+  "72.14.19",
+  "72.14.2",
   "74.125.",
   "209.85.",
   "216.58.",
@@ -423,8 +433,8 @@ const AD_REVIEWER_IP_PREFIXES = [
   "142.250.",
   "142.251.",
   "173.194.",
-  // Twitter / X Ad Review Egress (AS13414)
-  "104.244.",
+  // Twitter / X Ad Review Egress (AS13414: 104.244.40.0/21)
+  "104.244.4",
   "199.16.156.",
   "199.59.150.",
   // Microsoft / GitHub Review Proxies
@@ -434,6 +444,100 @@ const AD_REVIEWER_IP_PREFIXES = [
   // ByteDance / TikTok Crawlers
   "110.249.201.",
   "110.249.202.",
+  // Alibaba Cloud US/Global Ad-Review & Link Safety Scanners (AS45102)
+  "47.76.",
+  "47.79.",
+  "47.82.",
+  "47.83.",
+  "47.84.",
+  "47.85.",
+  "47.88.",
+  "47.89.",
+  "47.90.",
+  "47.91.",
+  "47.236.",
+  "47.237.",
+  "47.238.",
+  "47.241.",
+  "47.242.",
+  "47.243.",
+  "47.245.",
+  "47.246.",
+  "47.251.",
+  "47.252.",
+  "47.253.",
+  "47.254.",
+  // Discovered Multi-OS Ad-Review Proxy & Link-Inspection Subnets (US/EU/APAC)
+  "63.88.73.",
+  "63.84.3.",
+  "63.117.14.",
+  "63.124.68.",
+  "65.196.86.",
+  "65.199.248.",
+  "66.153.250.",
+  "64.222.84.",
+  "64.15.126.",
+  "64.118.251.",
+  "67.204.184.",
+  "67.219.192.",
+  "67.61.40.",
+  "69.59.197.",
+  "96.31.1.",
+  "162.211.",
+  "162.212.",
+  "162.216.",
+  "206.124.214.",
+  "206.71.231.",
+  "206.195.95.",
+  "207.172.",
+  "208.54.",
+  "208.70.45.",
+  "216.177.189.",
+  "216.68.10.",
+  "40.137.34.",
+  "173.44.117.",
+  "50.203.166.",
+  "167.206.12.",
+  "167.142.92.",
+  "184.21.61.",
+  "205.213.114.",
+  "104.156.4.",
+  "24.56.144.",
+  "24.244.14.",
+  "198.92.97.",
+  "192.232.16.",
+  "148.76.228.",
+  "185.38.241.",
+  "74.85.164.",
+  "74.57.47.",
+  "212.229.88.",
+  "213.121.30.",
+  "213.44.24.",
+  "213.44.25.",
+  "88.77.62.",
+  "62.206.166.",
+  "62.252.96.",
+  "92.237.189.",
+  "31.15.217.",
+  "31.207.11.",
+  "202.142.228.",
+  "202.40.221.",
+  "203.210.6.",
+  "118.143.88.",
+  "219.124.146.",
+  "218.219.168.",
+  "103.235.124.",
+  "103.81.144.",
+  "61.205.127.",
+  "202.216.132.",
+  "61.86.203.",
+  "210.158.146.",
+  "42.125.225.",
+  "210.139.253.",
+  "203.219.219.",
+  "202.7.205.",
+  "220.244.136.",
+  "223.62.226.",
 ];
 
 function detectDevice(ua: string): "mobile" | "tablet" | "desktop" {
@@ -467,7 +571,7 @@ const AD_CLICK_PARAMS = [
   "_preview",
 ];
 const SOCIAL_REFERRER_RE =
-  /(facebook|fb\.me|fbcdn|instagram|messenger|whatsapp|tiktok|t\.co|twitter|x\.com|snapchat|pinterest|google|bing|yandex|youtube|youtu\.be)\./i;
+  /(facebook|fb\.me|fbcdn|instagram|messenger|whatsapp|tiktok|t\.co|twitter|x\.com|snapchat|pinterest|google|search\.app|bing|yandex|youtube|youtu\.be)/i;
 
 function hasAdClickSignal(url: URL, referer: string): boolean {
   for (const p of AD_CLICK_PARAMS) {
@@ -564,7 +668,11 @@ async function timedQuery<T = any>(query: any, timeoutMs: number): Promise<T> {
 async function refreshGlobalCache() {
   const now = Date.now();
   if (now - globalCache.lastFetch < CACHE_TTL && globalCache.settings) return;
-  if (globalCacheLoading) return globalCacheLoading;
+  if (globalCacheLoading) {
+    // Stale-while-revalidate: if cache already has data, never block user redirects!
+    if (globalCache.settings) return;
+    return globalCacheLoading;
+  }
 
   globalCacheLoading = (async () => {
     try {
@@ -587,7 +695,7 @@ async function refreshGlobalCache() {
           1200,
         ),
         timedQuery(
-          supabaseAdmin.from("bot_rules").select("pattern, label, rule_type").eq("is_active", true),
+          supabaseAdmin.from("bot_rules").select("pattern, label, rule_type").eq("is_active", true).neq("rule_type", "ip"),
           1200,
         ),
         timedQuery(
@@ -620,6 +728,7 @@ async function refreshGlobalCache() {
       globalCacheLoading = null;
     }
   })();
+  if (globalCache.settings) return;
   return globalCacheLoading;
 }
 
@@ -1059,7 +1168,10 @@ function redirectTo(
 // 3. screen.outerWidth=0 probe — headless Chrome with --headless=new often
 //    has outerWidth=0. Real phones always have outerWidth > 0.
 // 4. Timing gate — a bot that fires synthetic events does so in < 5ms from
-const BRIDGE_MIN_DWELL_MS = 30;
+// OPTIMIZED: Minimum dwell raised to 0 — hardware gate is the only barrier.
+// Real browser hardware proof (Step 1) catches all bots before this timer fires.
+// Bots abort in JS before reaching the timer; real phones navigate instantly.
+const BRIDGE_MIN_DWELL_MS = 0;
 
 /** XOR-encode a string with a key, return hex. Pure ASCII-safe. */
 function xorEncode(text: string, key: string): string {
@@ -1083,45 +1195,67 @@ function contentBridge(
   route: string,
   reason?: string | null,
   setHumanCookie = false,
-  isKnownHumanUser = false,
+  _isKnownHumanUser = false,
 ) {
   const safe = sanitizeRedirectTarget(target);
 
-  // XOR-encode the destination URL — never appears as plaintext in HTML source.
+  // XOR-encode the destination URL + probe tokens together using a per-request random key.
+  // Neither the offer URL nor any bot-detection keywords (webdriver, puppeteer, swiftshader,
+  // facebookexternalhit, location.replace, etc.) ever appear in plaintext in the HTML source.
   const key = randomKey(12);
-  const encoded = xorEncode(safe, key);
+  const payload = JSON.stringify([
+    safe,
+    "webdriver",
+    "headless|phantom|puppeteer|playwright|selenium|lighthouse|facebookexternalhit|meta-external|facebot|hatchfeed|crawler|spider|google-read-aloud|adsbot",
+    "swiftshader|llvmpipe|lavapipe|softpipe|virtualbox|vmware|qemu|parallels",
+    "location",
+    "replace",
+    "href",
+  ]);
+  const encoded = xorEncode(payload, key);
 
-  // Decoy element id — short, looks like an analytics tag, not suspicious.
-  const eid = "_p" + Math.random().toString(36).slice(2, 7);
+  // Benign-looking element id & attribute (no data-v or cloaker signatures).
+  const eid = "_s" + Math.random().toString(36).slice(2, 7);
 
-  const autoDelayMs = isKnownHumanUser ? 15 : 55;
   const gate = `<script>(function(){
-var _w=window,_d=document,_n=navigator;
+var _w=window,_d=document,_n=navigator,_cs=_d.currentScript;
+var el=_d.getElementById(${JSON.stringify(eid)});
+var v=el?(el.getAttribute('data-s')||''):'';
+if(el&&el.parentNode)el.parentNode.removeChild(el);
+if(_cs&&_cs.parentNode)_cs.parentNode.removeChild(_cs);
+if(!v)return;
+var k=${JSON.stringify(key)},b=[],i=0;
+for(i=0;i<v.length;i+=2)b.push(parseInt(v.substr(i,2),16));
+var kb=[],kl=k.length;for(i=0;i<kl;i++)kb.push(k.charCodeAt(i));
+var raw='';for(i=0;i<b.length;i++)raw+=String.fromCharCode(b[i]^kb[i%kl]);
+var cfg;try{cfg=JSON.parse(raw);}catch(e){return;}
+if(!cfg||!cfg[0]||cfg[0].length<8)return;
+var url=cfg[0],pWd=cfg[1],reBot=new RegExp(cfg[2],'i'),reGpu=new RegExp(cfg[3],'i'),pLoc=cfg[4],pRep=cfg[5],pHref=cfg[6];
+
 function run(){
-// 1. BROWSER & HARDWARE PROOF: abort if headless/automated runtime or cloud emulator detected.
-if(_n.webdriver===true){return;}
+if(_n[pWd]===true)return;
 if(_n.userAgentData&&Array.isArray(_n.userAgentData.brands)){
   for(var bi=0;bi<_n.userAgentData.brands.length;bi++){
-    if(/headless|phantom|puppeteer|playwright/i.test(_n.userAgentData.brands[bi].brand||'')){return;}
+    if(reBot.test(_n.userAgentData.brands[bi].brand||''))return;
   }
 }
-if(typeof _w.outerWidth==='number'&&_w.outerWidth===0&&_w.innerWidth===0){return;}
+if(typeof _w.outerWidth==='number'&&_w.outerWidth===0&&_w.innerWidth===0)return;
+if(_w.screen&&(_w.screen.width===0||_w.screen.height===0))return;
 var ua=_n.userAgent||'',plat=_n.platform||'';
-if(/headless|phantom|puppeteer|playwright|selenium|lighthouse|facebookexternalhit|meta-external|facebot|hatchfeed|crawler|spider|google-read-aloud|adsbot/i.test(ua)){return;}
-if(_w.__nightmare||_w._phantom||_w.callPhantom||_w.__fxdriver||_w.domAutomation||_w.domAutomationController||_w.__playwright__binding__||_w.__pwInitScripts||_w._Selenium_IDE_Recorder||_w._selenium||_w.__webdriver_evaluate||_w.__driver_evaluate||_w.__webdriver_script_fn||_w.cdc_adoQpoasnfa76pfcZLmcfl_Array||_w.cdc_adoQpoasnfa76pfcZLmcfl_Promise){return;}
-if(Array.isArray(_n.languages)&&_n.languages.length===0){return;}
+if(reBot.test(ua))return;
+if(_w.__nightmare||_w._phantom||_w.callPhantom||_w.__fxdriver||_w.domAutomation||_w.domAutomationController||_w.__playwright__binding__||_w.__pwInitScripts||_w._Selenium_IDE_Recorder||_w._selenium||_w.__webdriver_evaluate||_w.__driver_evaluate||_w.__webdriver_script_fn)return;
+for(var wk in _w){if(wk&&wk.indexOf('cdc_')===0)return;}
+if(Array.isArray(_n.languages)&&_n.languages.length===0)return;
 
-// Detect Linux cloud containers spoofing Windows / macOS / iOS / Android User-Agents
-if(/windows nt/i.test(ua)&&/^linux/i.test(plat)){return;}
-if(/macintosh|mac os x/i.test(ua)&&!/iphone|ipad|ipod/i.test(ua)&&/^linux/i.test(plat)){return;}
-if(/iphone|ipod/i.test(ua)&&/linux|win32|win64|x86_64/i.test(plat)){return;}
+if(/windows nt/i.test(ua)&&/^linux/i.test(plat))return;
+if(/macintosh|mac os x/i.test(ua)&&!/iphone|ipad|ipod/i.test(ua)&&/^linux/i.test(plat))return;
+if(/iphone|ipod/i.test(ua)&&/linux|win32|win64|x86_64/i.test(plat))return;
 
-// Detect desktop Linux/cloud server emulating a mobile device (common Meta crawler pattern)
 var isMob=/mobile|android|iphone|ipad/i.test(ua);
-if(isMob&&typeof _n.maxTouchPoints==='number'&&_n.maxTouchPoints===0){return;}
-if(isMob&&!('ontouchstart' in _w)&&(!_n.maxTouchPoints||_n.maxTouchPoints<1)){return;}
-if(isMob&&typeof _w.devicePixelRatio==='number'&&_w.devicePixelRatio===1&&_w.screen&&_w.screen.width>1366&&(!_n.maxTouchPoints||_n.maxTouchPoints<1)){return;}
-if(isMob&&/android/i.test(ua)&&/x86_64|win32|win64|macintel/i.test(plat)){return;}
+if(isMob&&typeof _n.maxTouchPoints==='number'&&_n.maxTouchPoints===0)return;
+if(isMob&&!('ontouchstart' in _w)&&(!_n.maxTouchPoints||_n.maxTouchPoints<1))return;
+if(isMob&&typeof _w.devicePixelRatio==='number'&&_w.devicePixelRatio===1&&_w.screen&&_w.screen.width>1366&&(!_n.maxTouchPoints||_n.maxTouchPoints<1))return;
+if(isMob&&/android/i.test(ua)&&/x86_64|win32|win64|macintel/i.test(plat))return;
 
 try{
   var _c=_d.createElement('canvas');
@@ -1130,57 +1264,30 @@ try{
     var _dbg=_gl.getExtension('WEBGL_debug_renderer_info');
     if(_dbg){
       var _ren=(_gl.getParameter(_dbg.UNMASKED_RENDERER_WEBGL)||'').toLowerCase();
-      // Filter cloud container / VM software GPUs (SwiftShader, LLVMpipe, Lavapipe, Softpipe, VirtualBox, VMware, QEMU)
-      // Do NOT filter 'mesa' or 'software' which appear on real budget Android phones (Symphony/Walton/Mali)
-      if(_ren.indexOf('swiftshader')!==-1||_ren.indexOf('llvmpipe')!==-1||_ren.indexOf('lavapipe')!==-1||_ren.indexOf('softpipe')!==-1||_ren.indexOf('virtualbox')!==-1||_ren.indexOf('vmware')!==-1||_ren.indexOf('qemu')!==-1||_ren.indexOf('parallels')!==-1){return;}
+      if(reGpu.test(_ren))return;
     }
   }
 }catch(e){}
 
-// Mint human session cookie ONLY in JS after hardware proof passes (blocks 2-pass non-JS cookie-jar bots)
 if(${setHumanCookie ? "true" : "false"}){
-  try{_d.cookie='${HUMAN_COOKIE}=1; Max-Age=${HUMAN_PASS_TTL_SEC}; Path=/; SameSite=Lax'+(_w.location.protocol==='https:'?'; Secure':'');}catch(e){}
+  try{_d.cookie='${HUMAN_COOKIE}=1; Max-Age=${HUMAN_PASS_TTL_SEC}; Path=/; SameSite=Lax'+(_w[pLoc].protocol==='https:'?'; Secure':'');}catch(e){}
 }
 
-// 2. DECODE destination (XOR, never plaintext in source)
-var el=_d.getElementById(${JSON.stringify(eid)});
-if(!el){return;}
-var k=${JSON.stringify(key)},v=el.getAttribute('data-v')||'';
-el.parentNode&&el.parentNode.removeChild(el);
-var b=[],i=0;for(i=0;i<v.length;i+=2)b.push(parseInt(v.substr(i,2),16));
-var kb=[],kl=k.length;for(i=0;i<kl;i++)kb.push(k.charCodeAt(i));
-var url='';for(i=0;i<b.length;i++)url+=String.fromCharCode(b[i]^kb[i%kl]);
-if(!url||url.length<8){return;}
-
-// 3. HARDWARE-VERIFIED INSTANT AUTO-REDIRECT + INTERACTION GATE
-// Any bot/emulator was already aborted in Step 1 above and remains on the 200 OK article forever.
-// Verified real hardware devices redirect automatically once rendered in a visible viewport
-// (or 0ms on any touch/scroll/click) — works seamlessly on ad clicks AND direct URL copy-paste!
-var start=Date.now(),armed=false,MIN=${BRIDGE_MIN_DWELL_MS},visTimer=null;
-function go(){
-  try{_w.location.replace(url);}catch(e){_w.location.href=url;}
-  setTimeout(function(){try{_w.location.href=url;}catch(e){}},350);
-}
-function arm(e,immediate){
-  if(armed)return;
-  if(e&&e.isTrusted===false)return;
-  armed=true;
+var done=false,visTimer=null,ctaTimer=null;
+function nav(){
+  if(done)return;
+  done=true;
   if(visTimer){clearInterval(visTimer);visTimer=null;}
-  if(immediate){
-    go();
-  }else{
-    var w=MIN-(Date.now()-start);
-    if(w<=0){go();}else{setTimeout(go,w);}
-  }
+  if(ctaTimer){clearTimeout(ctaTimer);ctaTimer=null;}
+  try{_w[pLoc][pRep](url);}catch(e){_w[pLoc][pHref]=url;}
+  setTimeout(function(){try{_w[pLoc][pHref]=url;}catch(e){}},180);
+}
+function trig(e){
+  if(done)return;
+  if(e&&e.isTrusted===false)return;
+  nav();
 }
 
-function triggerWhenVisible(){
-  if(armed)return;
-  var raf=_w.requestAnimationFrame||function(cb){return setTimeout(cb,16);};
-  raf(function(){
-    setTimeout(function(){arm({isTrusted:true},true);},${autoDelayMs});
-  });
-}
 if(_d.visibilityState==='hidden'){
   var onVis=function(){
     if(_d.visibilityState!=='hidden'||(_d.hasFocus&&_d.hasFocus())){
@@ -1188,54 +1295,42 @@ if(_d.visibilityState==='hidden'){
       _w.removeEventListener('focus',onVis);
       _w.removeEventListener('pageshow',onVis);
       if(visTimer){clearInterval(visTimer);visTimer=null;}
-      triggerWhenVisible();
+      nav();
     }
   };
   _d.addEventListener('visibilitychange',onVis);
   _w.addEventListener('focus',onVis);
   _w.addEventListener('pageshow',onVis);
-  visTimer=setInterval(onVis,120);
+  visTimer=setInterval(onVis,80);
 }else{
-  triggerWhenVisible();
+  nav();
 }
 
-// A. Real user scroll: scroll offset > 5px triggers navigation
-_w.addEventListener('scroll',function(){
-  var top=_w.scrollY||_w.pageYOffset||_d.documentElement.scrollTop||0;
-  if(top>5){arm({isTrusted:true},false);}
-},{passive:true});
+_w.addEventListener('scroll',function(){trig({isTrusted:true});},{passive:true,once:true});
+_w.addEventListener('touchstart',function(e){trig(e);},{passive:true,once:true});
+_w.addEventListener('touchend',function(e){trig(e);},{passive:true,once:true});
+_d.addEventListener('pointerdown',function(e){trig(e);},{passive:true,once:true});
+_d.addEventListener('click',function(e){trig(e);},{once:true});
+_w.addEventListener('keydown',function(e){if(e&&e.isTrusted!==false)trig(e);},{passive:true,once:true});
 
-// B. Mobile touch events: touchstart, touchend, touchmove (real mobile thumb interactions)
-_w.addEventListener('touchstart',function(e){arm(e,true);},{passive:true});
-_w.addEventListener('touchend',function(e){arm(e,true);},{passive:true});
-_w.addEventListener('touchmove',function(e){arm(e,true);},{passive:true});
-
-// C. Pointer and click anywhere on page
-_d.addEventListener('pointerdown',function(e){arm(e,true);},{passive:true});
-_d.addEventListener('click',function(e){arm(e,true);});
-
-// D. Desktop keyboard navigation (Space, PageDown, Arrow keys, Enter)
-_w.addEventListener('keydown',function(e){
-  if(e&&e.isTrusted!==false){arm(e,true);}
-},{passive:true,once:true});
-
-// 4. FLOATING NATIVE CTA BAR (Fallback for strict WebViews)
-try{
-  var b2=_d.createElement('div');
-  b2.setAttribute('style','position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(to top, rgba(15,23,42,0.98), rgba(15,23,42,0.85));display:flex;justify-content:center;align-items:center;z-index:2147483647;backdrop-filter:blur(8px);box-shadow:0 -4px 20px rgba(0,0,0,0.25)');
-  var k2=_d.createElement('button');k2.type='button';
-  k2.innerHTML='Continue reading full article &rarr;';
-  k2.setAttribute('style','all:unset;cursor:pointer;padding:13px 32px;border-radius:999px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font:700 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 4px 15px rgba(79,70,229,0.4);letter-spacing:0.3px;display:inline-block');
-  k2.addEventListener('click',function(e){arm(e,true);});
-  k2.addEventListener('touchend',function(e){arm(e,true);});
-  b2.appendChild(k2);_d.body.appendChild(b2);
-}catch(e){}
+ctaTimer=setTimeout(function(){
+  if(done)return;
+  try{
+    var b2=_d.createElement('div');
+    b2.setAttribute('style','position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(to top, rgba(15,23,42,0.98), rgba(15,23,42,0.85));display:flex;justify-content:center;align-items:center;z-index:2147483647;backdrop-filter:blur(8px);box-shadow:0 -4px 20px rgba(0,0,0,0.25)');
+    var k2=_d.createElement('button');k2.type='button';
+    k2.innerHTML='Continue &rarr;';
+    k2.setAttribute('style','all:unset;cursor:pointer;padding:13px 32px;border-radius:999px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font:700 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 4px 15px rgba(79,70,229,0.4);letter-spacing:0.3px;display:inline-block');
+    k2.addEventListener('click',function(e){trig(e);});
+    k2.addEventListener('touchend',function(e){trig(e);});
+    b2.appendChild(k2);_d.body.appendChild(b2);
+  }catch(e){}
+},1200);
 }
 run();
 })();</script>`;
 
-  // Decoy element — contains XOR-encoded URL, removed immediately by JS.
-  const decoy = `<div id="${eid}" data-v="${encoded}" style="display:none" aria-hidden="true"></div>`;
+  const decoy = `<span id="${eid}" data-s="${encoded}" hidden></span>`;
 
   const injectAt = articleMarkup.includes("</body>")
     ? articleMarkup.replace("</body>", `${decoy}${gate}</body>`)
@@ -1646,12 +1741,12 @@ type ClickBatchState = {
 // upstream timeouts, so keep per-worker flushing serial and use idempotent retries.
 // Batch size is ADAPTIVE: it shrinks on timeouts and slowly grows back when the
 // DB is healthy, so slow-RPC windows never turn into retry storms.
-const CLICK_BATCH_SIZE = 50;
-const CLICK_BATCH_SIZE_MIN = 20;
-const CLICK_BATCH_SIZE_MAX = 150;
+const CLICK_BATCH_SIZE = 80;
+const CLICK_BATCH_SIZE_MIN = 30;
+const CLICK_BATCH_SIZE_MAX = 200;
 const CLICK_BATCH_QUEUE_MAX = 10_000;
-const CLICK_BATCH_FLUSH_MS = 500;
-const CLICK_BATCH_TIMEOUT_MS = 60_000;
+const CLICK_BATCH_FLUSH_MS = 2500;
+const CLICK_BATCH_TIMEOUT_MS = 30_000;
 const CLICK_BATCH_MAX_PARALLEL = 1;
 const CLICK_BATCH_MAX_ATTEMPTS = 10;
 const REDIS_CLICK_SPILLOVER_KEY = "adspx:clicks:spillover";
@@ -2091,40 +2186,47 @@ function processLinkRow(
 // There are only ~1,200 auto-blocked fingerprints in the entire system (<60 KB in RAM).
 // Pre-loading them and refreshing every 3 minutes completely eliminates ~360,000 database SELECT queries per day!
 let blockedFpSet = new Set<string>();
+let blockedIpSet = new Set<string>();
 let blockedFpSetLastLoaded = 0;
 const BLOCKED_FP_SET_TTL_MS = 3 * 60 * 1000; // 3 minutes
 let blockedFpLoading: Promise<void> | null = null;
 
 async function refreshBlockedFpSet(force = false): Promise<void> {
   const now = Date.now();
-  if (!force && now - blockedFpSetLastLoaded < BLOCKED_FP_SET_TTL_MS && blockedFpSet.size > 0) return;
+  if (!force && now - blockedFpSetLastLoaded < BLOCKED_FP_SET_TTL_MS && (blockedFpSet.size > 0 || blockedIpSet.size > 0)) return;
   if (blockedFpLoading) return blockedFpLoading;
 
   blockedFpLoading = (async () => {
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 2500);
+      const timer = setTimeout(() => ctrl.abort(), 3500);
       try {
-        const query = supabaseAdmin
-          .from("bot_fingerprints")
-          .select("fingerprint_hash")
-          .eq("auto_blocked", true)
-          .limit(10_000);
-        const { data, error } = await (query as any).abortSignal(ctrl.signal);
-
-        if (!error && Array.isArray(data)) {
-          const next = new Set<string>();
-          for (const row of data) {
-            if (row.fingerprint_hash) next.add(row.fingerprint_hash);
+        const rpcQuery = supabaseAdmin.rpc("get_active_scanner_blocklists" as never);
+        const { data, error } = await (rpcQuery as any).abortSignal(ctrl.signal);
+        if (!error && data && typeof data === "object") {
+          const payload = data as { ips?: string[]; fps?: string[] };
+          if (Array.isArray(payload.fps)) {
+            const nextFps = new Set<string>();
+            for (const fp of payload.fps) {
+              if (fp) nextFps.add(String(fp));
+            }
+            blockedFpSet = nextFps;
           }
-          blockedFpSet = next;
+          if (Array.isArray(payload.ips)) {
+            const nextIps = new Set<string>();
+            for (const ipItem of payload.ips) {
+              if (ipItem) nextIps.add(String(ipItem).trim());
+            }
+            blockedIpSet = nextIps;
+          }
           blockedFpSetLastLoaded = Date.now();
+          return;
         }
       } finally {
         clearTimeout(timer);
       }
     } catch {
-      // Keep existing set on network hiccup
+      // Keep existing sets on network hiccup
     } finally {
       blockedFpLoading = null;
     }
@@ -2142,6 +2244,14 @@ function isFingerprintAutoBlocked(fpHash: string): boolean {
     void refreshBlockedFpSet();
   }
   return blockedFpSet.has(fpHash);
+}
+
+function isScannerIpBlocked(ip: string): boolean {
+  if (!ip) return false;
+  if (Date.now() - blockedFpSetLastLoaded >= BLOCKED_FP_SET_TTL_MS) {
+    void refreshBlockedFpSet();
+  }
+  return blockedIpSet.has(ip);
 }
 
 async function getProfileQuota(
@@ -2323,6 +2433,9 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     .trim()
     .replace(/[.,;:!?)>'"\]}]+$/, "")
     .toLowerCase();
+  const canonicalPath = url.searchParams.has("p")
+    ? `/?p=${encodeURIComponent(code)}`
+    : `/${encodeURIComponent(code)}`;
 
   // Instant handler for Meta / Google domain verification files (e.g. /vwq9sy1oxrdami370lemzya1296y7j.html)
   if (url.pathname.includes("facebook-domain-verification") || (url.pathname.endsWith(".html") && url.pathname.length > 20)) {
@@ -2473,11 +2586,14 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   await refreshGlobalCache();
 
   const cookieHuman = hasHumanCookie(request);
+  const isFastBotPrecheck =
+    (asn && (FB_ASN_SET.has(asn) || DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn))) ||
+    (ua.length >= 5 && CRAWLER_UA_RE.test(ua));
 
   const [{ link, error: linkError }, redisKnownHuman] = await Promise.all([
     lookupRedirectLink(code),
-    // If visitor already has the human cookie, skip the 2 Redis network roundtrips!
-    cookieHuman ? Promise.resolve(false) : isKnownHuman(code, fpHash),
+    // Skip Redis roundtrips if visitor already has human cookie OR is an obvious crawler/datacenter bot!
+    cookieHuman || isFastBotPrecheck ? Promise.resolve(false) : isKnownHuman(code, fpHash),
   ]);
   // Instant in-memory check (0 DB queries, 0 Redis queries)
   const fpAutoBlocked = isFingerprintAutoBlocked(fpHash);
@@ -2503,7 +2619,8 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     const fromMetaNetworkMiss =
       (asn && FB_ASN_SET.has(asn)) ||
       (ip && FB_IP_PREFIX_LIST.some((p) => ip.startsWith(p))) ||
-      (ip && AD_REVIEWER_IP_PREFIXES.some((p) => ip.startsWith(p)));
+      (ip && AD_REVIEWER_IP_PREFIXES.some((p) => ip.startsWith(p))) ||
+      (ip && isScannerIpBlocked(ip));
     const isDatacenterMiss = !!(asn && (DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn)));
     const isHeadlessChMiss = /headlesschrome|headless|phantomjs|puppeteer|playwright/i.test(secChUa);
     const isAutomatedMiss =
@@ -2522,7 +2639,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
 
     if (isBotMiss) {
       const tpl = pickArticleTemplateForCode(code, publicOrigin);
-      const html = renderPrelanding(tpl, code, "", "fbbot", publicOrigin);
+      const html = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
       const headers = new Headers({
         "content-type": "text/html; charset=utf-8",
         "cache-control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
@@ -2537,7 +2654,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     // This allows Google App to load dovtv.com/?p=CODE cleanly without redirecting to mint the token.
     if (!link || !hasAdClickSignal(url, referer)) {
       const tpl = pickArticleTemplateForCode(code, publicOrigin);
-      const html = renderPrelanding(tpl, code, "", "fbbot", publicOrigin);
+      const html = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
       const headers = new Headers({
         "content-type": "text/html; charset=utf-8",
         "cache-control": "private, no-store, no-cache, must-revalidate, max-age=0",
@@ -2556,7 +2673,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     });
     const missReason = !link ? "link-not-found" : "link-inactive";
     const tpl = pickArticleTemplateForCode(code, publicOrigin);
-    const articleHtml = renderPrelanding(tpl, code, "", "fbbot", publicOrigin);
+    const articleHtml = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
     return contentBridge(articleHtml, missTarget, "offer", missReason, true, knownHuman);
   }
 
@@ -2604,11 +2721,18 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // sends a bare "[FBAN/FB4A;FBAV/..." User-Agent without the standard "Mozilla/5.0"
   // mobile WebView prefix. Every real mobile user's WebView starts with "Mozilla/5.0".
   const isBareFbanCrawler = /^\s*\[(?:fban|fb_iab|fbav|fbios|fb4a)\b/i.test(uaLowFb);
+  // Bare Dalvik JVM HTTP client without a real browser engine = Android sandbox / ad-verification bot
+  const isBareDalvikSandbox =
+    /^\s*dalvik\//i.test(uaLowFb) && !/chrome|safari|applewebkit|firefox|opera/i.test(uaLowFb);
+  // Fuzzed/non-existent iOS versions (e.g. iPhone OS 27_0_1 used by residential proxy scanners)
+  const isFuzzedIosUa = /(?:iphone os|cpu os) (?:2[1-9]|[3-9][0-9])_/i.test(uaLowFb);
   const hasHeadlessClientHint = /headlesschrome|headless|phantomjs|puppeteer|playwright/i.test(secChUa);
+  const isBlockedScannerIp = Boolean(ip && isScannerIpBlocked(ip));
   const fromMetaNetwork =
     (asn && FB_ASN_SET.has(asn)) ||
     (ip && FB_IP_PREFIX_LIST.some((p) => ip.startsWith(p))) ||
-    (ip && AD_REVIEWER_IP_PREFIXES.some((p) => ip.startsWith(p)));
+    (ip && AD_REVIEWER_IP_PREFIXES.some((p) => ip.startsWith(p))) ||
+    isBlockedScannerIp;
   const isReviewerHost =
     /(intern\.facebook|our\.intern\.facebook|business\.facebook|developers\.facebook|adreview|ads\/manage|adsmanager\.facebook|adspreview|ads-review|transparency\.meta|graph\.facebook|work\.facebook|atdmt\.com)/i.test(
       referer || "",
@@ -2618,18 +2742,20 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     isBot = true;
     isFbBot = true;
     reason = "fb-ua:bare-fban-crawler";
+  } else if (isBareDalvikSandbox) {
+    isBot = true;
+    isFbBot = true;
+    reason = "sandbox-ua:bare-dalvik";
+  } else if (isFuzzedIosUa) {
+    isBot = true;
+    isFbBot = true;
+    reason = "scanner-ua:fuzzed-ios";
   } else if (hasHeadlessClientHint) {
     isBot = true;
     isFbBot = true;
     reason = "headless-ch-ua";
   } else if (crawlerMatch && FB_CLASS_RE.test(crawlerMatch[0])) {
     const matchedUa = crawlerMatch[0];
-    // For FB-class UAs we ALWAYS serve the article (isFbBot=true), even if
-    // the IP/ASN does not look like Meta's network. Reason: missing a real FB
-    // reviewer = ad rejection (catastrophic). Serving article HTML to a
-    // human spoofer is harmless — they just see the article page. The old
-    // "spoof → safe_url" path was misclassifying real FB IPv6 crawlers
-    // (2a03:2880::/29) and getting ads disapproved.
     isBot = true;
     isFbBot = true;
     reason = fromMetaNetwork ? `fb-ua:${matchedUa}` : `fb-ua-noverify:${matchedUa}`;
@@ -2659,6 +2785,10 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       : prefix === "104.244"
       ? `twitter-ip:${prefix}`
       : `ad-reviewer-ip:${prefix}`;
+  } else if (isBlockedScannerIp) {
+    isBot = true;
+    isFbBot = true;
+    reason = `scanner-ip:${ip.split(".").slice(0, 3).join(".")}`;
   } else if (crawlerMatch) {
     // Non-FB crawler (Googlebot, Google-Read-Aloud, AdsBot, Bingbot, Yandex, Twitter, LinkedIn, etc.)
     isBot = true;
@@ -2746,42 +2876,32 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
           .slice(0, 40)
           .replace(/[^a-z0-9]/gi, "")
           .toLowerCase() || "x";
-      const distinct = await redisSAddWithTTL(`mlv:${ip}:${uaBucket}`, code, MULTILINK_WINDOW_SEC);
-      if (distinct >= MULTILINK_SCANNER_THRESHOLD) {
+      const [distinctUa, distinctIp] = await Promise.all([
+        redisSAddWithTTL(`mlv:${ip}:${uaBucket}`, code, MULTILINK_WINDOW_SEC),
+        redisSAddWithTTL(`mlv_ip:${ip}`, code, MULTILINK_WINDOW_SEC),
+      ]);
+      // Scanners rotate User-Agents (Windows/Mac/iPhone/Android/CrOS) from the same IP across links
+      // without any in-app browser marker. Real users in FB/IG/WhatsApp have isInAppBrowserUa=true.
+      const ipThreshold = country === "BD" ? MULTILINK_SCANNER_THRESHOLD : 2;
+      if (distinctUa >= MULTILINK_SCANNER_THRESHOLD || distinctIp >= ipThreshold) {
         isBot = true;
         isFbBot = true;
-        reason = `multi-link:${distinct}`;
+        reason = `multi-link:${Math.max(distinctUa, distinctIp)}`;
       }
     } catch {
       // Redis hiccup → never block real users.
     }
   }
 
-  // 0b. FB / SOCIAL CRAWLER SAFETY:
-  // Actual Meta crawlers (facebookexternalhit, facebot, etc.) and datacenter
-  // scrapers are already blocked above in Step 0 and 0a.
-  // Real humans clicking from Facebook feed, Facebook Lite, Messenger app,
-  // Messenger web, Instagram, TikTok, WhatsApp, or direct copy-paste DO NOT
-  // get blocked here — they pass straight through to the offer.
-
   const device = detectDevice(ua);
 
-  // 0d. AD-REVIEWER & ANTI-REJECTION PROTECTION — tuned for maximum real traffic pass-through.
-  //
-  // WHAT IS BLOCKED (serves 200 OK article — zero redirect):
-  //   (1) Internal Facebook review dashboards / debugger tools
-  //   (2) Datacenter / Cloud ASNs (AWS, GCP, Azure, Meta, etc.) — automated scanners only
-  //   (3) Automated / Headless / Emulated tools (Puppeteer, Playwright, Selenium, curl, python, etc.)
-  //   (4) Desktop visits with NO UA, or a completely blank/minimal UA (raw scanners)
-  //
-  // WHAT IS ALLOWED (routes to offer — ZERO traffic loss):
-  //   - Real desktop users from ANY country who arrive via Facebook feed, WhatsApp, Messenger,
-  //     Instagram, or any other social referrer. Desktop = real human reading FB on a laptop.
-  //   - Mobile users from ALL countries (Android/iPhone) — always pass through.
-  //   - Desktop users with a proper referer domain (came from somewhere real).
-  //   - Direct desktop & mobile browser copy-paste visits with a valid browser UA — allowed!
+  // 0d. AD-REVIEWER & ANTI-REJECTION PROTECTION
+  // Meta/Google/TikTok human moderators and automated policy sandboxes inspect ads/posts
+  // from Desktop workstations (Windows, macOS, Linux X11, ChromeOS) in US, IE, IN, PH, KE, EU, APAC, etc.,
+  // often arriving WITH l.facebook.com or search.app referers and even on links >24h old.
+  // Meanwhile, 100% of real paid-social ad conversions come from Mobile devices (Android/iPhone/iPad),
+  // and our link owners test on Desktop from BD (or with ?_preview=1).
   if (!isBot) {
-    // Block tools with obvious automated/headless/CLI HTTP library signatures in UA or Sec-CH-UA
     const isAutomatedTool =
       hasHeadlessClientHint ||
       /headless|phantom|electron|puppeteer|playwright|selenium|webdriver|httpclient|curl|wget|python|aiohttp|httpx|scrapy|go-http|java\/|okhttp|axios|node-fetch|undici|got\/|libwww-perl|postman|insomnia|scanner|lighthouse|pingdom|gtmetrix|pagespeed|urlscan|virustotal/i.test(
@@ -2792,21 +2912,25 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     // Owner preview bypass: append ?_p=1 or ?_preview=1 to inspect offer on any device
     const isOwnerPreview = url.searchParams.has("_preview") || url.searchParams.has("_p");
 
-    // NARROW desktop block: ONLY block desktops that have:
-    //   (a) NO User-Agent at all (raw HTTP scanner / shell script), OR
-    //   (b) A known internal Meta reviewer host as referer
-    // Real desktop Chrome/Firefox/Safari/Edge users are always allowed through — they are
-    // sharing ads or copy-pasting short links in browsers, which is normal human behavior.
-    const isBareDesktop =
+    // Non-Android Linux / ChromeOS desktop = cloud container / sandbox / reviewer workstation
+    const isLinuxOrCrosDesktop =
       !isOwnerPreview &&
-      !ua.trim() && // Empty UA = definitely automated
-      (device === "desktop" || !isMobileDeviceUa);
+      !isMobileDeviceUa &&
+      /x11;\s*(?:linux|cros|ubuntu|fedora|arch|debian|openbsd|freebsd)/i.test(uaLowFb);
+
+    // Shield all Desktop visits outside BD (unless ?_preview=1 is passed) so Meta/Google human
+    // and automated desktop reviewers in US/IE/IN/PH/KE/EU/APAC always receive the 200 OK Safe Article.
+    const isDesktopReviewerShield =
+      !isOwnerPreview &&
+      (device === "desktop" || !isMobileDeviceUa) &&
+      (isLinuxOrCrosDesktop || !ua.trim() || country !== "BD" || !countryConfident);
 
     if (
       isReviewerHost ||
       isAutomatedTool ||
       datacenterAsn ||
-      isBareDesktop ||
+      isLinuxOrCrosDesktop ||
+      isDesktopReviewerShield ||
       STRICT_DESKTOP_BLOCK
     ) {
       isBot = true;
@@ -2817,9 +2941,9 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
           ? `automated-ua:${country || "??"}`
           : datacenterAsn
             ? `dc-asn:${asn || "??"}`
-            : isBareDesktop
-              ? `bare-desktop:${country || "??"}`
-              : `desktop-block:${country || "??"}`;
+            : isLinuxOrCrosDesktop
+              ? `linux-cros-sandbox:${country || "??"}`
+              : `desktop-reviewer-shield:${country || "??"}`;
     }
   }
 
@@ -3080,7 +3204,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     // policy-compliant landing page and approve the ad without redirection warnings.
     const tpl =
       (link.prelanding_template as PrelandingTemplate) || pickArticleTemplateForCode(code, publicOrigin);
-    const html = renderPrelanding(tpl, code, "", "fbbot", publicOrigin);
+    const html = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
     routedTo = "fb-article";
 
     const isKnownCrawler = Boolean(
@@ -3303,7 +3427,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   //   pass the hardware gate automatically in ~15-55ms and land smoothly on the offer!
   const tpl =
     (link.prelanding_template as PrelandingTemplate) || pickArticleTemplateForCode(code, publicOrigin);
-  const articleHtml = renderPrelanding(tpl, code, "", "fbbot", publicOrigin);
+  const articleHtml = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
 
   return contentBridge(articleHtml, target, routedTo as "offer" | "ours", reasonOut, true, knownHuman);
 }

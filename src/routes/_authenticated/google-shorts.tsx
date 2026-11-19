@@ -93,11 +93,13 @@ function GoogleShortsPage() {
   // Left form: Direct Link System (?link=)
   const [directOfferUrl, setDirectOfferUrl] = useState("");
   const [directDomain, setDirectDomain] = useState("dovtv.com");
+  const [directService, setDirectService] = useState<"search_app" | "share_google">("search_app");
   const [directLabel, setDirectLabel] = useState("");
 
   // Right form: Google Token System (share.google)
   const [tokenOfferUrl, setTokenOfferUrl] = useState("");
   const [tokenDomain, setTokenDomain] = useState("dovtv.com");
+  const [tokenService, setTokenService] = useState<"share_google" | "search_app">("share_google");
   const [tokenLabel, setTokenLabel] = useState("");
 
   const [result, setResult] = useState<{
@@ -138,6 +140,7 @@ function GoogleShortsPage() {
       notes?: string;
       googleShareCode?: string;
       mode?: "token" | "fast";
+      googleService?: "share_google" | "search_app";
     }) => generateFn({ data }),
     onSuccess: (res: any) => {
       setResult({
@@ -225,7 +228,7 @@ function GoogleShortsPage() {
 
       {/* 2-Column Generator System: Left (Direct Link) | Right (Google Token) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* ── LEFT COLUMN: Direct Google Link System (?link=) ── */}
+        {/* ── LEFT COLUMN: Google search.app Direct Link (FDL Engine • Zero Tokens) ── */}
         <div className="rounded-3xl border border-emerald-500/40 bg-gradient-to-b from-emerald-950/20 via-card to-card p-6 sm:p-7 shadow-xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
             <div className="flex items-center gap-2.5">
@@ -233,16 +236,28 @@ function GoogleShortsPage() {
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="text-base font-black text-foreground">Direct Google Link</h2>
-                <p className="text-[11px] text-muted-foreground">Instant official Google domain link (?link=) • 1-Click</p>
+                <h2 className="text-base font-black text-foreground">Google search.app Direct Link</h2>
+                <p className="text-[11px] text-muted-foreground">Official search.app FDL Engine • Instant 302 • Zero Tokens</p>
               </div>
             </div>
             <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-              Instant Active
+              Instant Active (0 Tokens)
             </span>
           </div>
 
           <div className="space-y-3.5">
+            {/* Google Engine Indicator */}
+            <div className="p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <GoogleGIcon className="h-4 w-4" />
+                <span className="font-mono text-xs font-bold text-emerald-400">search.app</span>
+                <span className="text-[10px] text-muted-foreground">• Official Google Search App Engine</span>
+              </div>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-md">
+                Direct FDL
+              </span>
+            </div>
+
             {/* Destination URL */}
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
@@ -293,6 +308,7 @@ function GoogleShortsPage() {
                   domain: directDomain,
                   notes: directLabel.trim() || undefined,
                   mode: "fast",
+                  googleService: "search_app",
                 })
               }
             >
@@ -303,14 +319,14 @@ function GoogleShortsPage() {
               ) : (
                 <>
                   <GoogleGIcon className="h-4 w-4" />
-                  <span>Generate Direct Google Short</span>
+                  <span>Generate search.app Short</span>
                 </>
               )}
             </Button>
           </div>
         </div>
 
-        {/* ── RIGHT COLUMN: Google Token System (share.google) ── */}
+        {/* ── RIGHT COLUMN: Google share.google Token System (Token Pool) ── */}
         <div className="rounded-3xl border border-indigo-500/40 bg-gradient-to-b from-indigo-950/20 via-card to-card p-6 sm:p-7 shadow-xl space-y-4 relative overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
             <div className="flex items-center gap-2.5">
@@ -318,8 +334,8 @@ function GoogleShortsPage() {
                 <Zap className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="text-base font-black text-foreground">Google Token Link</h2>
-                <p className="text-[11px] text-muted-foreground">Clean share.google token • Official Google domain</p>
+                <h2 className="text-base font-black text-foreground">Google share.google Token Link</h2>
+                <p className="text-[11px] text-muted-foreground">Pre-minted Android Google token • Token Pool Required</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -379,6 +395,18 @@ function GoogleShortsPage() {
           )}
 
           <div className="space-y-3.5">
+            {/* Google Engine Indicator */}
+            <div className="p-3 rounded-xl border border-indigo-500/25 bg-indigo-500/5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <GoogleGIcon className="h-4 w-4" />
+                <span className="font-mono text-xs font-bold text-indigo-300">share.google</span>
+                <span className="text-[10px] text-muted-foreground">• Official Android Google App Token Pool</span>
+              </div>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-300 bg-indigo-500/15 px-2 py-0.5 rounded-md">
+                Token Pool
+              </span>
+            </div>
+
             {/* Destination URL */}
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
@@ -429,7 +457,7 @@ function GoogleShortsPage() {
             </div>
 
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Token is minted for <span className="text-indigo-400 font-mono font-semibold">{tokenDomain}</span>. Runs through official <code className="text-indigo-400 font-mono">share.google</code> infrastructure.
+              Token is minted for <span className="text-indigo-400 font-mono font-semibold">{tokenDomain}</span>. Powered by official <code className="text-indigo-400 font-mono">{tokenService === "search_app" ? "search.app" : "share.google"}</code> infrastructure.
             </p>
 
             <Button
@@ -445,6 +473,7 @@ function GoogleShortsPage() {
                   domain: tokenDomain,
                   notes: tokenLabel.trim() || undefined,
                   mode: "token",
+                  googleService: "share_google",
                 })
               }
             >
@@ -460,7 +489,7 @@ function GoogleShortsPage() {
               ) : (
                 <>
                   <Zap className="h-4 w-4" />
-                  <span>Generate Google Token Short</span>
+                  <span>Generate share.google Token Short</span>
                 </>
               )}
             </Button>
@@ -501,11 +530,13 @@ function GoogleShortsPage() {
             </div>
           </div>
 
-          {/* Alternative share.google Link */}
+          {/* Alternative Link */}
           {result.shareGoogleUrl && (
             <div className="space-y-1.5 pt-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Alternative Google Link (share.google):
+                {result.shareGoogleUrl.includes("search.app")
+                  ? "Direct 302 Mode (search.app/fdl):"
+                  : "Direct share.google Short:"}
               </span>
               <div className="flex items-center gap-2">
                 <Input
@@ -516,10 +547,33 @@ function GoogleShortsPage() {
                 <Button
                   variant="outline"
                   className="h-10 px-4 text-xs font-bold gap-2 shrink-0"
-                  onClick={() => copyToClipboard(result.shareGoogleUrl!, "res-alt", "Alternative Link")}
+                  onClick={() => copyToClipboard(result.shareGoogleUrl!, "res-alt", "Direct Link")}
                 >
                   {copiedId === "res-alt" ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   {copiedId === "res-alt" ? "Copied" : "Copy"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {result.destinationShortUrl && (
+            <div className="space-y-1.5 pt-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
+                Google search.app Direct Link (Instant 302 • FDL):
+              </span>
+              <div className="flex items-center gap-2">
+                <Input
+                  readOnly
+                  value={`https://search.app/fdl?link=${result.destinationShortUrl}`}
+                  className="font-mono text-xs h-10 bg-background/80 text-blue-300 border-blue-500/30 select-all font-semibold"
+                />
+                <Button
+                  variant="outline"
+                  className="h-10 px-4 text-xs font-bold gap-2 shrink-0 border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
+                  onClick={() => copyToClipboard(`https://search.app/fdl?link=${result.destinationShortUrl}`, "res-searchapp", "search.app Link")}
+                >
+                  {copiedId === "res-searchapp" ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  {copiedId === "res-searchapp" ? "Copied" : "Copy search.app"}
                 </Button>
               </div>
             </div>
@@ -583,9 +637,13 @@ function GoogleShortsPage() {
             </span>
           </div>
 
-          <div className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <Clock className="h-3.5 w-3.5" />
-            <span>Links with 0 clicks in 14 days auto-pruned</span>
+          <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="font-medium">Weekly Reset: Sunday 00:00 UTC (Hybrid Lifetime Backup)</span>
+            </div>
+            <span className="text-muted-foreground/40">•</span>
+            <span>0-click links pruned after 14d</span>
           </div>
         </div>
 
@@ -618,13 +676,24 @@ function GoogleShortsPage() {
               <tbody className="divide-y divide-border/60">
                 {links.map((link: GoogleShortItem) => {
                   const isHot = link.clicks_count >= 50;
+                  const isSearchApp = link.google_url?.includes("search.app");
                   return (
                     <tr key={link.id} className="hover:bg-muted/30 transition-colors">
                       {/* Campaign / URL */}
                       <td className="p-3.5">
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-foreground text-xs">{link.title}</span>
+                            {/* Method Indicator Badge */}
+                            {isSearchApp ? (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono font-bold">
+                                <Sparkles className="h-2.5 w-2.5" /> search.app
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 text-[10px] font-mono font-bold">
+                                <Zap className="h-2.5 w-2.5" /> share.google
+                              </span>
+                            )}
                             {isHot && (
                               <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30 px-1.5 py-0.2 text-[10px] font-bold">
                                 <Flame className="h-3 w-3 fill-current" /> Hot
@@ -632,13 +701,15 @@ function GoogleShortsPage() {
                             )}
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-[11px] text-emerald-400 font-bold truncate max-w-[260px] select-all">
+                            <span className={`font-mono text-[11px] font-bold truncate max-w-[280px] select-all ${
+                              isSearchApp ? "text-emerald-400" : "text-indigo-300"
+                            }`}>
                               {link.google_url}
                             </span>
                             <button
-                              onClick={() => copyToClipboard(link.google_url, `row-${link.id}`, "Google Link")}
+                              onClick={() => copyToClipboard(link.google_url, `row-${link.id}`, isSearchApp ? "search.app Link" : "share.google Link")}
                               className="text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted"
-                              title="Copy Google URL"
+                              title={`Copy ${isSearchApp ? "search.app" : "share.google"} URL`}
                             >
                               {copiedId === `row-${link.id}` ? (
                                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -689,6 +760,11 @@ function GoogleShortsPage() {
                             Clean
                           </span>
                         </span>
+                        {(link.lifetime_clicks ?? 0) > 0 && (
+                          <div className="text-[10px] font-mono text-muted-foreground/75 mt-0.5" title="All-Time Total Clean Visits">
+                            All-Time: {((link.lifetime_clicks ?? 0) + link.clicks_count).toLocaleString()}
+                          </div>
+                        )}
                       </td>
 
                       {/* Shielded Bots */}
@@ -707,6 +783,11 @@ function GoogleShortsPage() {
                         {link.total_clicks > 0 && (
                           <div className="text-[10px] font-mono text-muted-foreground">
                             {link.human_rate}% clean
+                          </div>
+                        )}
+                        {(link.lifetime_clicks ?? 0) + (link.lifetime_bot_clicks ?? 0) > 0 && (
+                          <div className="text-[9px] font-mono text-muted-foreground/60 mt-0.5" title="Lifetime Total Visits">
+                            All: {((link.lifetime_clicks ?? 0) + (link.lifetime_bot_clicks ?? 0) + link.total_clicks).toLocaleString()}
                           </div>
                         )}
                       </td>

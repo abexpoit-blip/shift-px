@@ -147,7 +147,7 @@ export function analyzeSignals(input: DetectInput): DetectSignals {
   // case even when the UA string is a perfect phone fingerprint copy.
   //
   // Score: 15 per missing header, max 35 so a single missing header alone
-  // is not enough to block — requires another weak signal to cross 80.
+  // is not enough to block — requires another weak signal to cross 90.
   const claimsModernChrome = /chrome\/[1-9][0-9]/i.test(uaLow); // Chrome 10+
   if (claimsModernChrome) {
     // Modern Chrome ALWAYS sends Sec-Fetch-* on navigations. Missing = probe.
@@ -164,6 +164,11 @@ export function analyzeSignals(input: DetectInput): DetectSignals {
       score += 10;
       reasons.push("wrong-fetch-mode");
     }
+    // OPTIMIZED: Sec-Fetch-Site=same-origin on a cross-domain navigation = spoofed/proxy scan
+    if (input.secFetchSite === "same-origin" && !input.referer) {
+      score += 15;
+      reasons.push("same-origin-no-referer");
+    }
   }
 
   // DNT=1 + no sec-ch-ua: privacy users who strip tracking almost always
@@ -173,6 +178,13 @@ export function analyzeSignals(input: DetectInput): DetectSignals {
   if (input.dnt === "1" && claimsChrome && !input.secChUa) {
     score += 10;
     reasons.push("dnt-no-ch-ua");
+  }
+
+  // OPTIMIZED: "connection: close" on a modern browser is rare; real Chrome/Safari
+  // use "keep-alive". Automated HTTP libraries often send "close" or nothing.
+  if (input.connection && input.connection.toLowerCase() === "close" && claimsChrome) {
+    score += 10;
+    reasons.push("chrome-connection-close");
   }
 
   // Real in-app mobile webviews (FB, Instagram, WhatsApp, TikTok, etc.)
@@ -192,6 +204,18 @@ export function analyzeSignals(input: DetectInput): DetectSignals {
   } else if (/^\s*\[(?:fban|fb_iab|fbav|fbios|fb4a)\b/i.test(uaLow)) {
     score += 95;
     reasons.push("bare-fban-crawler");
+  } else if (
+    claimsModernChrome &&
+    !input.secChUa &&
+    !input.secFetchSite &&
+    !input.secFetchMode &&
+    !input.secFetchDest
+  ) {
+    // Every real standalone Chrome/Edge 90+ browser over HTTPS hardcodes Sec-Fetch-*
+    // and sec-ch-ua in the Chromium C++ network stack. A non-WebView request claiming
+    // modern Chrome while missing ALL four headers is a spoofed-UA HTTP scraper.
+    score += 45;
+    reasons.push("spoofed-chrome-no-fetch-meta");
   }
 
   const isDirectHit = !input.referer;

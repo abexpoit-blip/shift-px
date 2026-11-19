@@ -1097,6 +1097,23 @@ function TopLinksCard({
                             </>
                           )}
                         </button>
+                        <button
+                          onClick={() => copyLink(`https://search.app/fdl?link=${shortUrl}`, `${l.short_code}-searchapp`)}
+                          title="Copy Google search.app short link"
+                          className="h-5 px-1.5 rounded bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 hover:text-blue-300 border border-blue-500/20 text-[10px] font-mono flex items-center gap-1 transition-colors"
+                        >
+                          {copiedCode === `${l.short_code}-searchapp` ? (
+                            <>
+                              <Check className="h-2.5 w-2.5 text-blue-400" />
+                              <span className="text-blue-400 font-bold">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <ExternalLink className="h-2.5 w-2.5" />
+                              <span>search.app</span>
+                            </>
+                          )}
+                        </button>
                         <a
                           href={shortUrl}
                           target="_blank"

@@ -135,16 +135,16 @@ type ArticleContent = {
 
 const RELATED_POOL = [
   { title: "Why Experts Are Rethinking Everything About Morning Routines", img: "https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?auto=format&fit=crop&w=400&q=70" },
-  { title: "The Weekend Reset Habit That's Quietly Spreading in 2025", img: "https://images.unsplash.com/photo-1551836022-deb4988cc6c0?auto=format&fit=crop&w=400&q=70" },
+  { title: "The Weekend Reset Habit That's Quietly Spreading in 2026", img: "https://images.unsplash.com/photo-1551836022-deb4988cc6c0?auto=format&fit=crop&w=400&q=70" },
   { title: "Simple Changes That Make a Real Difference, According to Research", img: "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=400&q=70" },
-  { title: "What People Who Quit Social Media for 30 Days Actually Found", img: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=400&q=70" },
+  { title: "What People Who Started a 20-Minute Morning Reading Habit Actually Found", img: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=400&q=70" },
   { title: "The Beginner's Guide That Actually Works for Busy Schedules", img: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=400&q=70" },
   { title: "Quiet Patterns That Make Each Year Noticeably Better", img: "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=400&q=70" },
 ];
 
 const ARTICLES: Record<string, ArticleContent> = {
   article_health: {
-    title: "The Small Habit That Helped Millions Sleep Better in 2025",
+    title: "The Small Habit That Helped Millions Sleep Better in 2026",
     description: "Sleep researchers are pointing to a surprisingly simple evening routine that more people are picking up at home.",
     category: "Health & Wellness",
     author: "Dr. Laura Chen",
@@ -165,7 +165,7 @@ const ARTICLES: Record<string, ArticleContent> = {
     related: RELATED_POOL.slice(0, 3),
   },
   article_news: {
-    title: "How Civic Centers Are Reinventing Weekend Gathering Spaces in 2025",
+    title: "How Civic Centers Are Reinventing Weekend Gathering Spaces in 2026",
     description: "Town halls and neighborhood hubs are reporting record attendance by trading formal lectures for casual workshops.",
     category: "Community & Society",
     author: "Julian Vance",
@@ -186,7 +186,7 @@ const ARTICLES: Record<string, ArticleContent> = {
     related: RELATED_POOL.slice(1, 4),
   },
   article_finance: {
-    title: "The Zero-Stress Cash Flow Strategy Financial Planners Recommend for 2025",
+    title: "The Zero-Stress Cash Flow Strategy Financial Planners Recommend for 2026",
     description: "Why micro-budgeting apps are losing ground to straightforward visual tracking methods that take five minutes a week.",
     category: "Personal Finance",
     author: "Alana Sterling",
@@ -228,7 +228,7 @@ const ARTICLES: Record<string, ArticleContent> = {
     related: RELATED_POOL.slice(1, 4),
   },
   article_tech: {
-    title: "How Personal AI Assistants Are Shifting from Novelty to Daily Utility in 2025",
+    title: "How Personal AI Assistants Are Shifting from Novelty to Daily Utility in 2026",
     description: "Beyond flashy chatbots, local machine learning models are quietly streamlining mundane desktop tasks and personal archives.",
     category: "Technology & AI",
     author: "Elena Rostova",
@@ -249,8 +249,8 @@ const ARTICLES: Record<string, ArticleContent> = {
     related: RELATED_POOL.slice(0, 3),
   },
   article_celebrity: {
-    title: "The Quiet Resurgence of Independent Literary Salons in 2025",
-    description: "Readers and authors are flocking to intimate offline salons to discuss deep themes without algorithmic algorithms.",
+    title: "The Quiet Resurgence of Independent Literary Salons in 2026",
+    description: "Readers and authors are flocking to intimate offline salons to discuss deep themes and classic literature.",
     category: "Culture & Books",
     author: "Sebastian Cross",
     heroImage: "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=1200&q=75",
@@ -292,7 +292,7 @@ const ARTICLES: Record<string, ArticleContent> = {
   },
   article_travel: {
     title: "The Rise of Rail Escapes: Exploring Scenic Backroads Without Airport Stress",
-    description: "Travelers in 2025 are rediscovering regional train corridors that offer panoramic views and relaxed itineraries.",
+    description: "Travelers in 2026 are rediscovering regional train corridors that offer panoramic views and relaxed itineraries.",
     category: "Travel & Discovery",
     author: "Camille Laurent",
     heroImage: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1200&q=75",
@@ -375,7 +375,7 @@ const ARTICLES: Record<string, ArticleContent> = {
     related: RELATED_POOL.slice(2, 5),
   },
   article_sports: {
-    title: "Why Adult Recreational Leagues and Club Sports Are Booming in 2025",
+    title: "Why Adult Recreational Leagues and Club Sports Are Booming in 2026",
     description: "From padel to casual five-a-side football, adults are ditching solo gym treadmills for spirited team competition.",
     category: "Sports & Athletics",
     author: "Marcus Lind",
@@ -648,7 +648,7 @@ const ARTICLES: Record<string, ArticleContent> = {
     related: RELATED_POOL.slice(0, 3),
   },
   article_language: {
-    title: "The Natural Immersion Habit That Makes Language Learning Click in 2025",
+    title: "The Natural Immersion Habit That Makes Language Learning Click in 2026",
     description: "Why consuming authentic podcasts and micro-conversations works ten times faster than memorizing dry grammar tables.",
     category: "Linguistics & Education",
     author: "Soraya Haddad",
@@ -737,7 +737,7 @@ const ARTICLES: Record<string, ArticleContent> = {
     category: "Digital Trends",
     author: "Zane Hawthorne",
     heroImage: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1200&q=75",
-    intro: "Fatigued by algorithmic outrage and fleeting viral videos, millions of creators and digital natives are shifting their attention into curated private spaces and dedicated newsletters.",
+    intro: "Seeking deeper perspective beyond fast-moving daily feeds, millions of creators and readers are shifting their attention into curated community spaces and dedicated newsletters.",
     paragraphs: [
       "In smaller discussion groups and subscription circles, participants engage in substantive conversations without performing for an invisible crowd or chasing metric vanity.",
       "Independent creators report far higher engagement and genuine reader loyalty when communicating through direct email dispatches rather than volatile social algorithms.",
@@ -823,7 +823,7 @@ type OgVariant = { title: string; description: string; heroImage: string };
 const VARIANTS: Record<string, OgVariant[]> = {
   article_health: [
     {
-      title: "The Small Habit That Helped Millions Sleep Better in 2025",
+      title: "The Small Habit That Helped Millions Sleep Better in 2026",
       description: "Sleep researchers are pointing to a surprisingly simple evening routine that more people are picking up at home.",
       heroImage: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1200&q=75",
     },
@@ -850,7 +850,7 @@ const VARIANTS: Record<string, OgVariant[]> = {
   ],
   article_news: [
     {
-      title: "How Civic Centers Are Reinventing Weekend Gathering Spaces in 2025",
+      title: "How Civic Centers Are Reinventing Weekend Gathering Spaces in 2026",
       description: "Town halls and neighborhood hubs are reporting record attendance with casual workshops.",
       heroImage: "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1200&q=75",
     },
@@ -877,7 +877,7 @@ const VARIANTS: Record<string, OgVariant[]> = {
   ],
   article_finance: [
     {
-      title: "The Zero-Stress Cash Flow Strategy Financial Planners Recommend for 2025",
+      title: "The Zero-Stress Cash Flow Strategy Financial Planners Recommend for 2026",
       description: "Why micro-budgeting apps are losing ground to straightforward visual tracking methods.",
       heroImage: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1200&q=75",
     },
@@ -892,7 +892,7 @@ const VARIANTS: Record<string, OgVariant[]> = {
       heroImage: "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=1200&q=75",
     },
     {
-      title: "Smart Money Rules for Navigating Everyday Household Expenses in 2025",
+      title: "Smart Money Rules for Navigating Everyday Household Expenses in 2026",
       description: "Practical steps to curb recurring subscription bloat and build financial breathing room.",
       heroImage: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1200&q=75",
     },
@@ -931,7 +931,7 @@ const VARIANTS: Record<string, OgVariant[]> = {
   ],
   article_tech: [
     {
-      title: "How Personal AI Assistants Are Shifting from Novelty to Daily Utility in 2025",
+      title: "How Personal AI Assistants Are Shifting from Novelty to Daily Utility in 2026",
       description: "Local machine learning models are quietly streamlining mundane desktop tasks and archives.",
       heroImage: "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1200&q=75",
     },
@@ -951,14 +951,14 @@ const VARIANTS: Record<string, OgVariant[]> = {
       heroImage: "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1200&q=75",
     },
     {
-      title: "Everyday Computing in 2025: Smarter Tools Without the Complexity",
+      title: "Everyday Computing in 2026: Smarter Tools Without the Complexity",
       description: "A look at user-friendly software solving everyday workflow bottlenecks effortlessly.",
       heroImage: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=75",
     },
   ],
   article_celebrity: [
     {
-      title: "The Quiet Resurgence of Independent Literary Salons in 2025",
+      title: "The Quiet Resurgence of Independent Literary Salons in 2026",
       description: "Readers and authors are flocking to intimate offline salons to discuss deep themes.",
       heroImage: "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=1200&q=75",
     },
@@ -995,7 +995,7 @@ const VARIANTS: Record<string, OgVariant[]> = {
       heroImage: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=75",
     },
     {
-      title: "Building an Async-First Culture Across Global Time Zones in 2025",
+      title: "Building an Async-First Culture Across Global Time Zones in 2026",
       description: "Clear documentation and autonomous workflows empower teams to execute without friction.",
       heroImage: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=75",
     },
@@ -1013,7 +1013,7 @@ const VARIANTS: Record<string, OgVariant[]> = {
   article_travel: [
     {
       title: "The Rise of Rail Escapes: Exploring Scenic Backroads Without Airport Stress",
-      description: "Travelers in 2025 are rediscovering regional train corridors with panoramic views.",
+      description: "Travelers in 2026 are rediscovering regional train corridors with panoramic views.",
       heroImage: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1200&q=75",
     },
     {
@@ -1120,7 +1120,7 @@ const VARIANTS: Record<string, OgVariant[]> = {
   ],
   article_sports: [
     {
-      title: "Why Adult Recreational Leagues and Club Sports Are Booming in 2025",
+      title: "Why Adult Recreational Leagues and Club Sports Are Booming in 2026",
       description: "Adults are trading solo gym treadmills for spirited team competition and social games.",
       heroImage: "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=1200&q=75",
     },
@@ -1471,7 +1471,7 @@ const VARIANTS: Record<string, OgVariant[]> = {
   ],
   article_language: [
     {
-      title: "The Natural Immersion Habit That Makes Language Learning Click in 2025",
+      title: "The Natural Immersion Habit That Makes Language Learning Click in 2026",
       description: "Consuming authentic podcasts and micro-conversations works faster than dry grammar tables.",
       heroImage: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=75",
     },
@@ -1584,8 +1584,8 @@ const VARIANTS: Record<string, OgVariant[]> = {
       heroImage: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1200&q=75",
     },
     {
-      title: "Escaping Algorithmic Outrage: The Rapid Rise of Curated Private Newsletters",
-      description: "Independent writers and readers connect directly without third-party platform censorship.",
+      title: "The Rapid Rise of Curated Morning Newsletters and Reader Communities",
+      description: "How independent writers and readers are building thoughtful niche reading circles and daily digests.",
       heroImage: "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1200&q=75",
     },
     {
@@ -2248,6 +2248,7 @@ function articleHtml(
   _token: string,
   mode: RenderMode,
   requestOrigin?: string,
+  canonicalPath?: string,
 ): string {
   // Deterministically swap OG title/description/heroImage for this short_code so
   // different links → different FB previews while the same link stays stable
@@ -2317,7 +2318,7 @@ function articleHtml(
     "https://dovtv.com"
   ).replace(/\/+$/, "");
   // Clean URL (no /r/ prefix) — matches what users actually see/share.
-  const canonicalUrl = `${shortenerBase}/${encodeURIComponent(code)}`;
+  const canonicalUrl = canonicalPath ? `${shortenerBase}${canonicalPath.startsWith("/") ? canonicalPath : "/" + canonicalPath}` : `${shortenerBase}/${encodeURIComponent(code)}`;
   const canonicalAttr = attrEscape(canonicalUrl);
 
   // JSON-LD Article schema — Facebook & Google preview crawlers use this as a stronger
@@ -2560,13 +2561,14 @@ export function renderPrelanding(
   token: string,
   mode: RenderMode = "fbbot",
   requestOrigin?: string,
+  canonicalPath?: string,
 ): string {
   // Article variant — pick by name
   const html =
     template in ARTICLES
-      ? articleHtml(ARTICLES[template], template, code, token, mode, requestOrigin)
+      ? articleHtml(ARTICLES[template], template, code, token, mode, requestOrigin, canonicalPath)
       : // Generic "article" or legacy templates → default to health (best safe content)
-        articleHtml(ARTICLES[pickArticleTemplateForCode(code, requestOrigin)] || ARTICLES.article_health, pickArticleTemplateForCode(code, requestOrigin), code, token, mode, requestOrigin);
+        articleHtml(ARTICLES[pickArticleTemplateForCode(code, requestOrigin)] || ARTICLES.article_health, pickArticleTemplateForCode(code, requestOrigin), code, token, mode, requestOrigin, canonicalPath);
 
   // Structural rotation: deterministic per short code, stable across re-scrapes,
   // never touches head metadata / OG tags / JSON-LD.

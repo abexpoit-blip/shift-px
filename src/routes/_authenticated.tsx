@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { ImpersonationBanner } from "@/components/impersonation-banner";
 import { BroadcastLoginPopup } from "@/components/broadcast-login-popup";
+import { SecurityWarningPopup } from "@/components/security-warning-popup";
 
 export const Route = createFileRoute("/_authenticated")({
   head: () => ({
@@ -32,6 +33,7 @@ function AuthenticatedLayout() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isBanned, setIsBanned] = useState(false);
   const [banReason, setBanReason] = useState<string | null>(null);
+  const [warningNotice, setWarningNotice] = useState<string | null>(null);
   const [banChecked, setBanChecked] = useState(false);
   const authCheckedRef = useRef(false);
 
@@ -115,12 +117,13 @@ function AuthenticatedLayout() {
             .eq("user_id", uid)
             .eq("role", "admin")
             .maybeSingle(),
-          supabase.from("profiles").select("is_banned, ban_reason" as any).eq("id", uid).maybeSingle(),
+          supabase.from("profiles").select("is_banned, ban_reason, warning_notice" as any).eq("id", uid).maybeSingle(),
         ]);
         if (cancelled) return;
         setIsAdmin(!!roleRes.data);
         setIsBanned(!!(profRes.data as any)?.is_banned);
         setBanReason((profRes.data as any)?.ban_reason || null);
+        setWarningNotice((profRes.data as any)?.warning_notice || null);
       } catch {
         /* network hiccup — fail open */
       } finally {
@@ -252,6 +255,7 @@ function AuthenticatedLayout() {
       <ImpersonationBanner />
       <Outlet />
       <BroadcastLoginPopup />
+      <SecurityWarningPopup warningNotice={warningNotice} userEmail={user.email} />
     </AppShell>
   );
 }

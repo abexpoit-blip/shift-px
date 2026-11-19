@@ -240,6 +240,7 @@ function LinksPage() {
   const [domainFilter, setDomainFilter] = useState("all");
   const [createDomain, setCreateDomain] = useState("");
   const [tokenDomain, setTokenDomain] = useState("blentrovus.com");
+  const [tokenService, setTokenService] = useState<"share_google" | "search_app">("share_google");
 
   // Sync createDomain to the primary domain once it loads (only on first load)
   useEffect(() => {
@@ -285,7 +286,7 @@ function LinksPage() {
 
   // Token link mutation — uses pool token for selected domain
   const tokenMut = useMutation({
-    mutationFn: (vars: { adsterra_url: string; title?: string; domain?: string }) =>
+    mutationFn: (vars: { adsterra_url: string; title?: string; domain?: string; googleService?: "share_google" | "search_app" }) =>
       generateShort({
         data: {
           offerUrl: vars.adsterra_url,
@@ -294,6 +295,7 @@ function LinksPage() {
           title: vars.title,
           domain: vars.domain || tokenDomain,
           mode: "token",
+          googleService: vars.googleService || tokenService,
         },
       }),
     onSuccess: () => {
@@ -313,6 +315,7 @@ function LinksPage() {
       adsterra_url: tokenAdsterra.trim(),
       title: tokenTitle.trim() || undefined,
       domain: tokenDomain,
+      googleService: tokenService,
     });
   };
 
@@ -465,7 +468,7 @@ function LinksPage() {
                   <span className="text-sm font-extrabold text-foreground">Default Link</span>
                   <span className="ml-auto text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-muted text-muted-foreground">Standard</span>
                 </div>
-                <p className="text-xs text-muted-foreground -mt-1">Short link on your primary/custom domain. No token required.</p>
+                <p className="text-xs text-muted-foreground -mt-1">Direct short link on your domain. Zero token needed &amp; 100% Google search.app direct compatible.</p>
 
                 <form onSubmit={onSubmit} className="space-y-3">
                   {/* Domain select */}
@@ -605,7 +608,7 @@ function LinksPage() {
                     ) : (
                       <>
                         <Zap className="h-4 w-4" />
-                        <span>Create Token Link ({tokenDomain})</span>
+                        <span>Create share.google Token Link ({tokenDomain})</span>
                       </>
                     )}
                   </button>
@@ -684,6 +687,23 @@ function LinksPage() {
                                   </>
                                 )}
                               </button>
+                              <button
+                                onClick={() => copyLink(`https://search.app/fdl?link=${shortUrl}`, `${l.short_code}-searchapp`)}
+                                title={`Copy clean Google search.app short URL`}
+                                className="h-6 px-2 rounded-md bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 hover:text-blue-300 border border-blue-500/20 text-[11px] font-mono flex items-center gap-1 transition-colors"
+                              >
+                                {copiedCode === `${l.short_code}-searchapp` ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-blue-400" />
+                                    <span className="text-blue-400 font-bold">Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <ExternalLink className="h-3 w-3" />
+                                    <span>search.app</span>
+                                  </>
+                                )}
+                              </button>
                             </div>
                           </div>
                         </td>
@@ -698,6 +718,11 @@ function LinksPage() {
                                 Clean
                               </span>
                             </span>
+                            {Number(l.lifetime_clicks || 0) > 0 && (
+                              <span className="text-[10px] font-mono text-muted-foreground/75" title="All-Time Total Clean Visits">
+                                All-Time: {(Number(l.lifetime_clicks || 0) + clicks).toLocaleString()}
+                              </span>
+                            )}
                             {botClicks > 0 ? (
                               <span
                                 className="text-[11px] font-mono text-muted-foreground/80 cursor-help flex items-center gap-1"

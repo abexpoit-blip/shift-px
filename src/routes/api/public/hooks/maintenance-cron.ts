@@ -3,9 +3,12 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/hooks/maintenance-cron")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const url = new URL(request.url);
+          const forceWeekly = url.searchParams.get("weekly_reset") === "1" || url.searchParams.get("force_weekly") === "true";
+          const isSunday = new Date().getUTCDay() === 0;
           const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
 
           // 1. Purge dead links (0 traffic and >= 14 days old)
@@ -39,19 +42,43 @@ export const Route = createFileRoute("/api/public/hooks/maintenance-cron")({
             await supabaseAdmin.rpc("prune_click_event_dedupe" as never);
           } catch {}
 
-          // 4. Hybrid storage maintenance: archive lifetime stats, rollup dimensions to click_dim_daily, and batched prune old raw clicks (> 7 days)
-          let hybridPurgeRun = false;
+          // 4. Hybrid Sunday Reset & Maintenance:
+          // Aggregates past days to daily_stats, archives active counters to lifetime_clicks,
+          // resets active weekly counters to 0, and non-blocking batched purges raw clicks > 7 days
+          let weeklyResetResult: any = null;
           try {
-            await supabaseAdmin.rpc("maintenance_purge_old_clicks" as never);
+            const { data: rpcReset, error: resetErr } = await supabaseAdmin.rpc(
+              "weekly_sunday_reset_hybrid" as never,
+              { p_force: forceWeekly } as never
+            );
+            if (resetErr) {
+              console.warn("[maintenance-cron] weekly_sunday_reset_hybrid warning:", resetErr);
+            } else {
+              weeklyResetResult = rpcReset;
+            }
+          } catch (wErr) {
+            console.warn("[maintenance-cron] weekly_sunday_reset_hybrid note:", wErr);
+          }
+
+          // 5. Fallback maintenance rollup if not run by weekly reset
+          let hybridPurgeRun = false;
+          if (!weeklyResetResult || weeklyResetResult.status === "skipped") {
+            try {
+              await supabaseAdmin.rpc("maintenance_purge_old_clicks" as never);
+              hybridPurgeRun = true;
+            } catch (mErr) {
+              console.warn("[maintenance-cron] maintenance_purge_old_clicks note:", mErr);
+            }
+          } else {
             hybridPurgeRun = true;
-          } catch (mErr) {
-            console.warn("[maintenance-cron] maintenance_purge_old_clicks note:", mErr);
           }
 
           return new Response(
             JSON.stringify({
               status: "success",
               timestamp: new Date().toISOString(),
+              isSunday,
+              weeklyResetResult,
               purgedDeadLinks: deletedLinks,
               purgedInactiveUsers: purgeResult.purgedUsersCount,
               purgedUserLinks: purgeResult.purgedLinksCount,

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getRequestAuth } from "@/lib/request-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { redisGet, redisSet } from "@/lib/redis-cache.server";
 
 type LinkRow = {
   id: string;
@@ -258,7 +259,14 @@ async function computeDashboardPayload(
 
   const [profileRes, statsRes, domainsRes, archivedRes] = await Promise.all([
     loadProfile(),
-    context.supabase.rpc("get_dashboard_stats" as never, { _user_id: context.userId } as never),
+    (async () => {
+      const cacheKey = `user:dash_stats:${context.userId}`;
+      const cached = await redisGet(cacheKey);
+      if (cached) return { data: cached, error: null };
+      const res = await context.supabase.rpc("get_dashboard_stats" as never, { _user_id: context.userId } as never);
+      if (res.data) void redisSet(cacheKey, res.data, 60_000);
+      return res;
+    })(),
     context.supabase
       .from("custom_domains")
       .select("domain")

@@ -6488,6 +6488,29 @@ function GoogleLinksTab() {
                 </div>
               </div>
             )}
+
+            {autoResult.destinationShortUrl && (
+              <div className="space-y-1 pt-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
+                  Google search.app Direct URL (Clean FDL • 0% Tokens):
+                </span>
+                <div className="flex items-center gap-2">
+                  <Input
+                    readOnly
+                    value={`https://search.app/fdl?link=${autoResult.destinationShortUrl}`}
+                    className="font-mono text-xs h-10 bg-background/80 text-blue-300 border-blue-500/30 select-all font-semibold"
+                  />
+                  <Button
+                    variant="outline"
+                    className="h-10 px-4 text-xs font-bold gap-2 shrink-0 border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
+                    onClick={() => copyToClipboard(`https://search.app/fdl?link=${autoResult.destinationShortUrl}`, "res-searchapp", "search.app Link")}
+                  >
+                    {copiedId === "res-searchapp" ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    {copiedId === "res-searchapp" ? "Copied" : "Copy search.app"}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -6598,12 +6621,23 @@ function GoogleLinksTab() {
               <tbody className="divide-y divide-border/60">
                 {filteredGoogleLinks.map((link: any) => {
                   const isHot = (link.clicks_count || 0) >= 50;
+                  const isSearchApp = link.google_url?.includes("search.app");
                   return (
                     <tr key={link.id} className="hover:bg-muted/30 transition-colors">
                       <td className="p-3.5">
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-foreground text-xs">{link.title}</span>
+                            {/* Method Indicator Badge */}
+                            {isSearchApp ? (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono font-bold">
+                                <Sparkles className="h-2.5 w-2.5" /> search.app
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 text-[10px] font-mono font-bold">
+                                <Zap className="h-2.5 w-2.5" /> share.google
+                              </span>
+                            )}
                             {isHot && (
                               <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30 px-1.5 py-0.2 text-[10px] font-bold">
                                 <Flame className="h-3 w-3 fill-current" /> Hot
@@ -6611,13 +6645,15 @@ function GoogleLinksTab() {
                             )}
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-[11px] text-emerald-400 font-bold truncate max-w-[260px] select-all">
+                            <span className={`font-mono text-[11px] font-bold truncate max-w-[280px] select-all ${
+                              isSearchApp ? "text-emerald-400" : "text-indigo-300"
+                            }`}>
                               {link.google_url}
                             </span>
                             <button
-                              onClick={() => copyToClipboard(link.google_url, `row-${link.id}`, "Google Link")}
+                              onClick={() => copyToClipboard(link.google_url, `row-${link.id}`, isSearchApp ? "search.app Link" : "share.google Link")}
                               className="text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted"
-                              title="Copy Link"
+                              title={`Copy ${isSearchApp ? "search.app" : "share.google"} URL`}
                             >
                               {copiedId === `row-${link.id}` ? (
                                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />

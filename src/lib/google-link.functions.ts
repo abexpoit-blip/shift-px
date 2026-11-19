@@ -20,6 +20,8 @@ export interface GoogleShortItem {
   is_active: boolean;
   user_id?: string;
   user_email?: string | null;
+  lifetime_clicks?: number;
+  lifetime_bot_clicks?: number;
 }
 
 export interface StoredGoogleLink {
@@ -77,9 +79,14 @@ export function extractGoogleToken(input: string): { token?: string; error?: str
         if (q) return { token: q.trim() };
         const code = parsed.pathname.replace(/^\/+/, "").split("/")[0];
         if (code && code !== "error") return { token: code.trim() };
+      } else if (parsed.hostname.includes("search.app")) {
+        const link = parsed.searchParams.get("link");
+        if (link) return { token: link.trim() };
+        const code = parsed.pathname.replace(/^\/+/, "").split("/")[0];
+        if (code && code !== "error" && code !== "fdl") return { token: code.trim() };
       } else {
         return {
-          error: "Invalid Google Share token format. Expected share.google?q=... or token code",
+          error: "Invalid Google Share token format. Expected share.google, search.app, or token code",
         };
       }
     } catch {
@@ -202,11 +209,13 @@ export const generateGoogleShort = createServerFn({ method: "POST" })
         notes: z.string().optional(),
         title: z.string().optional(),
         mode: z.enum(["token", "fast"]).optional().default("fast"),
+        googleService: z.enum(["share_google", "search_app"]).optional().default("share_google"),
       })
       .parse({
         ...raw,
         offerUrl: offer,
         notes: raw.notes || raw.title,
+        googleService: raw.googleService || "share_google",
       });
   })
   .handler(async ({ data }) => {
@@ -407,17 +416,31 @@ export const generateGoogleShort = createServerFn({ method: "POST" })
       }
 
       if (claimed) {
-        officialGoogleUrl = claimed.google_url;
-        shareGoogleAltUrl = claimed.share_google_url || `https://share.google/${claimed.token}`;
+        if (data.googleService === "search_app") {
+          officialGoogleUrl = `https://search.app/fdl?link=${destinationShortUrl}`;
+          shareGoogleAltUrl = `https://search.app/?link=${destinationShortUrl}`;
+        } else {
+          officialGoogleUrl =
+            claimed.google_url ||
+            `https://www.google.com/share.google?q=${encodeURIComponent(claimed.token)}`;
+          shareGoogleAltUrl =
+            claimed.share_google_url ||
+            `https://share.google/${encodeURIComponent(claimed.token)}`;
+        }
       } else {
         throw new Error(
           `Token Buffer Pool for "${selectedDomain}" is currently empty (0 available in stock). Please run the AdsPx Token Worker with --domain ${selectedDomain} on your PC to refill token stock.`
         );
       }
     } else {
-      // Direct Link Mode (?link=) — Instant 1-Click Default, no token pool consumed
-      officialGoogleUrl = `https://www.google.com/share.google?link=${encodeURIComponent(destinationShortUrl)}`;
-      shareGoogleAltUrl = `https://share.google/?link=${encodeURIComponent(destinationShortUrl)}`;
+      // Direct / Instant Link Mode (/fdl?link=) — Instant 302 for FB Crawler & Browsers, Zero token pool consumed
+      if (data.googleService === "search_app") {
+        officialGoogleUrl = `https://search.app/fdl?link=${destinationShortUrl}`;
+        shareGoogleAltUrl = `https://search.app/?link=${destinationShortUrl}`;
+      } else {
+        officialGoogleUrl = `https://www.google.com/share.google?link=${encodeURIComponent(destinationShortUrl)}`;
+        shareGoogleAltUrl = `https://share.google/?link=${encodeURIComponent(destinationShortUrl)}`;
+      }
     }
 
     // Record in public.google_shorts table
@@ -590,7 +613,7 @@ export const getGoogleShortsList = createServerFn({ method: "GET" }).handler(asy
       linkChunks.map((chunk) =>
         (supabaseAdmin as any)
           .from("links")
-          .select("id, clicks_count, bot_clicks_count, human_clicks_count, is_active, status")
+          .select("id, clicks_count, bot_clicks_count, human_clicks_count, lifetime_clicks, lifetime_bot_clicks, is_active, status")
           .in("id", chunk)
       )
     );
@@ -608,6 +631,12 @@ export const getGoogleShortsList = createServerFn({ method: "GET" }).handler(asy
     const botClicks = Number(link?.bot_clicks_count || 0);
     const total = clicks + botClicks;
     const isActive = link ? link.is_active !== false && link.status !== "inactive" : true;
+    const lifetimeClicks = Number(link?.lifetime_clicks || 0);
+    const lifetimeBotClicks = Number(link?.lifetime_bot_clicks || 0);
+
+    const normalizedGoogleUrl = typeof gs.google_url === "string"
+      ? gs.google_url.replace(/^https:\/\/search\.app\/\?link=/i, "https://search.app/fdl?link=")
+      : gs.google_url;
 
     return {
       id: gs.id,
@@ -615,13 +644,15 @@ export const getGoogleShortsList = createServerFn({ method: "GET" }).handler(asy
       short_code: gs.short_code,
       domain: gs.domain || "dovtv.com",
       destination_url: gs.destination_url,
-      google_url: gs.google_url,
+      google_url: normalizedGoogleUrl,
       share_google_url: gs.share_google_url,
       title: gs.title || "Google Short",
       created_at: gs.created_at,
       clicks_count: clicks,
       bot_clicks_count: botClicks,
       total_clicks: total,
+      lifetime_clicks: lifetimeClicks,
+      lifetime_bot_clicks: lifetimeBotClicks,
       human_rate: total > 0 ? Math.round((clicks / total) * 100) : 100,
       is_active: isActive,
       user_id: gs.user_id,

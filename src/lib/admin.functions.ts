@@ -284,7 +284,7 @@ export const adminClicksTimeseries = createServerFn({ method: "GET" })
       offer: number;
       bots: number;
     }>;
-    void redisSet(cacheKey, res, 60_000);
+    void redisSet(cacheKey, res, 300_000);
     return res;
   });
 
@@ -302,7 +302,7 @@ export const adminTopCountries = createServerFn({ method: "GET" })
     );
     if (error) throw new Error(error.message);
     const res = (data ?? []) as Array<{ country: string; count: number }>;
-    void redisSet(cacheKey, res, 60_000);
+    void redisSet(cacheKey, res, 300_000);
     return res;
   });
 
