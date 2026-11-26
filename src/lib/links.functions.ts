@@ -245,7 +245,7 @@ async function computeDashboardPayload(
     const full = await context.supabase
       .from("profiles")
       .select(
-        "id, email, full_name, plan_slug, link_limit, links_used, click_quota, clicks_used, ours_clicks, plan_expires_at, avatar_url, is_banned, clicks_period_start",
+        "id, email, full_name, plan_slug, link_limit, links_used, click_quota, clicks_used, plan_expires_at, avatar_url, is_banned, clicks_period_start",
       )
       .eq("id", context.userId)
       .maybeSingle();
