@@ -1162,30 +1162,72 @@ export const getGoogleTokenPoolStatsFn = createServerFn({ method: "GET" }).handl
 
   const isAdmin = roleRow?.role === "admin";
 
-  const [tokenQuota, { count: availableCount }, { count: assignedCount }, { count: totalCount }, { data: availableRows }] =
-    await Promise.all([
-      checkGoogleTokenQuota(userId),
-      (supabaseAdmin as any)
-        .from("google_token_pool")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "available"),
-      (supabaseAdmin as any)
-        .from("google_token_pool")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "assigned"),
-      (supabaseAdmin as any)
-        .from("google_token_pool")
-        .select("*", { count: "exact", head: true }),
-      (supabaseAdmin as any)
-        .from("google_token_pool")
-        .select("domain")
-        .eq("status", "available"),
-    ]);
+  // Fetch active shortener domains to guarantee all domains are represented
+  const { data: activeDomainsData } = await (supabaseAdmin as any)
+    .from("shortener_domains")
+    .select("domain")
+    .eq("is_active", true);
+
+  const activeDomains = Array.from(
+    new Set([
+      "dovtv.com",
+      ...(activeDomainsData || []).map((d: any) => d.domain).filter(Boolean),
+    ])
+  ).filter((d) => d !== "adspx.com" && d !== "adswapx.com");
+
+  const [
+    tokenQuota,
+    { count: availableCount },
+    { count: assignedCount },
+    { count: totalCount },
+    { data: availableRows },
+    { data: assignedRows },
+  ] = await Promise.all([
+    checkGoogleTokenQuota(userId),
+    (supabaseAdmin as any)
+      .from("google_token_pool")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "available"),
+    (supabaseAdmin as any)
+      .from("google_token_pool")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "assigned"),
+    (supabaseAdmin as any)
+      .from("google_token_pool")
+      .select("*", { count: "exact", head: true }),
+    (supabaseAdmin as any)
+      .from("google_token_pool")
+      .select("domain")
+      .eq("status", "available")
+      .limit(10000),
+    (supabaseAdmin as any)
+      .from("google_token_pool")
+      .select("domain")
+      .eq("status", "assigned")
+      .limit(10000),
+  ]);
 
   const byDomain: Record<string, number> = {};
+  const domainStats: Record<string, { available: number; assigned: number; total: number }> = {};
+
+  for (const d of activeDomains) {
+    byDomain[d] = 0;
+    domainStats[d] = { available: 0, assigned: 0, total: 0 };
+  }
+
   for (const row of availableRows || []) {
-    const d = row.domain || "dovtv.com";
+    const d = (row.domain || "dovtv.com").toLowerCase().trim();
     byDomain[d] = (byDomain[d] || 0) + 1;
+    if (!domainStats[d]) domainStats[d] = { available: 0, assigned: 0, total: 0 };
+    domainStats[d].available = (domainStats[d].available || 0) + 1;
+    domainStats[d].total = (domainStats[d].total || 0) + 1;
+  }
+
+  for (const row of assignedRows || []) {
+    const d = (row.domain || "dovtv.com").toLowerCase().trim();
+    if (!domainStats[d]) domainStats[d] = { available: 0, assigned: 0, total: 0 };
+    domainStats[d].assigned = (domainStats[d].assigned || 0) + 1;
+    domainStats[d].total = (domainStats[d].total || 0) + 1;
   }
 
   return {
@@ -1193,6 +1235,8 @@ export const getGoogleTokenPoolStatsFn = createServerFn({ method: "GET" }).handl
     assigned: assignedCount || 0,
     total: totalCount || 0,
     byDomain,
+    domainStats,
+    activeDomains,
     isAdmin,
     userQuota: tokenQuota,
   };

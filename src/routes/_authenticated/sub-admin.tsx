@@ -45,6 +45,7 @@ import {
   subAdminGenerateApiKey,
   subAdminGetApiLogs,
 } from "@/lib/subadmin.functions";
+import { getGoogleTokenPoolStatsFn } from "@/lib/google-link.functions";
 
 export const Route = createFileRoute("/_authenticated/sub-admin")({
   head: () => ({ meta: [{ title: "Sub-Admin Portal — AdsPx" }] }),
@@ -66,6 +67,7 @@ export function SubAdminDashboardPage() {
   const getApiKeyFn = useServerFn(subAdminGetApiKey);
   const generateApiKeyFn = useServerFn(subAdminGenerateApiKey);
   const getApiLogsFn = useServerFn(subAdminGetApiLogs);
+  const getPoolStatsFn = useServerFn(getGoogleTokenPoolStatsFn);
 
   const [activeTab, setActiveTab] = useState("users");
   const [userSearch, setUserSearch] = useState("");
@@ -134,6 +136,13 @@ export function SubAdminDashboardPage() {
     queryKey: ["subAdminApiLogs"],
     queryFn: () => getApiLogsFn(),
     enabled: Boolean(access?.hasAccess),
+  });
+
+  const { data: poolStats, refetch: refetchPoolStats } = useQuery({
+    queryKey: ["subAdminGoogleTokenPoolStats"],
+    queryFn: () => getPoolStatsFn(),
+    enabled: Boolean(access?.hasAccess),
+    staleTime: 10_000,
   });
 
   // Mutations
@@ -293,6 +302,7 @@ export function SubAdminDashboardPage() {
               refetchUsers();
               refetchCoupons();
               refetchLogs();
+              refetchPoolStats();
               toast.success("Dashboard data refreshed");
             }}
             className="rounded-xl border-white/50 backdrop-blur"
@@ -353,19 +363,109 @@ export function SubAdminDashboardPage() {
             </div>
           </div>
         </div>
+
+        {/* Google Engine & Token Stock Transparency Card */}
+        <div className="mt-6 rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-card p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-md">
+                <Globe className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+                  <span>Google Shorts Engine & Token Stock Status</span>
+                  <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold ${
+                    (poolStats?.available ?? 0) > 0
+                      ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                      : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                  }`}>
+                    {(poolStats?.available ?? 0) > 0 ? "Tokens In Stock" : "Tokens Empty (search.app still active)"}
+                  </span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Real-time stock breakdown for share.google tokens vs token-free search.app engine.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-mono font-bold text-indigo-300 bg-indigo-500/15 px-3 py-1 rounded-full border border-indigo-500/30">
+                Total Pool: {poolStats?.available ?? 0} Available
+              </span>
+            </div>
+          </div>
+
+          {/* Engine Differences */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-emerald-400">
+                <Zap className="h-3.5 w-3.5" />
+                <span>search.app Direct Link (Token-Free Engine)</span>
+              </div>
+              <p className="text-muted-foreground text-[11px] leading-relaxed">
+                Uses <strong className="text-emerald-400">0 tokens</strong> from pool. Does NOT require any token stock! Users can create unlimited links (subject to their account daily plan limit).
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl border border-blue-500/30 bg-blue-950/20 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-blue-400">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>share.google Official Link (Token Pool Engine)</span>
+              </div>
+              <p className="text-muted-foreground text-[11px] leading-relaxed">
+                Consumes <strong className="text-blue-400">1 pre-minted token</strong> per link from domain stock below. Strictly enforces quota (Free: 1 lifetime, Premium: 10/50/100/day).
+              </p>
+            </div>
+          </div>
+
+          {/* Domain Breakdown */}
+          <div>
+            <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-2">
+              Domain Token Stock Breakdown (share.google):
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+              {Object.entries(poolStats?.byDomain || { "dovtv.com": 0, "blentrovus.com": 0 }).map(([dom, count]: any) => (
+                <div
+                  key={dom}
+                  className={`p-2.5 rounded-xl border text-xs flex items-center justify-between ${
+                    count > 0
+                      ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-300"
+                      : "bg-rose-950/15 border-rose-500/25 text-rose-300"
+                  }`}
+                >
+                  <span className="font-mono font-medium truncate">{dom}</span>
+                  <span className="font-bold font-mono px-2 py-0.5 rounded-full bg-background/50 border border-current text-[11px]">
+                    {count} {count === 1 ? "token" : "tokens"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="glass-panel p-1.5 rounded-2xl border border-border/60 bg-muted/60 grid grid-cols-3 max-w-md h-auto">
-          <TabsTrigger value="users" className="rounded-xl py-2 font-semibold text-muted-foreground data-[state=active]:bg-indigo-600 data-[state=active]:text-white shadow-sm transition-all">
-            <Users className="h-4 w-4 mr-2" /> Users
+        <TabsList className="p-1.5 rounded-2xl border border-white/20 bg-black/40 backdrop-blur-xl grid grid-cols-3 max-w-md h-auto gap-1 shadow-lg">
+          <TabsTrigger
+            value="users"
+            className="rounded-xl py-2.5 px-3 font-bold text-slate-700 dark:text-slate-300 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-purple-600 data-[state=active]:!text-white data-[state=active]:shadow-lg transition-all flex items-center justify-center gap-2 text-xs"
+          >
+            <Users className="h-4 w-4 shrink-0" />
+            <span>Users</span>
           </TabsTrigger>
-          <TabsTrigger value="coupons" className="rounded-xl py-2 font-semibold text-muted-foreground data-[state=active]:bg-indigo-600 data-[state=active]:text-white shadow-sm transition-all">
-            <Tag className="h-4 w-4 mr-2" /> Coupons
+          <TabsTrigger
+            value="coupons"
+            className="rounded-xl py-2.5 px-3 font-bold text-slate-700 dark:text-slate-300 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-purple-600 data-[state=active]:!text-white data-[state=active]:shadow-lg transition-all flex items-center justify-center gap-2 text-xs"
+          >
+            <Tag className="h-4 w-4 shrink-0" />
+            <span>Coupons</span>
           </TabsTrigger>
-          <TabsTrigger value="api" className="rounded-xl py-2 font-semibold text-muted-foreground data-[state=active]:bg-indigo-600 data-[state=active]:text-white shadow-sm transition-all">
-            <Code className="h-4 w-4 mr-2" /> API & Tools
+          <TabsTrigger
+            value="api"
+            className="rounded-xl py-2.5 px-3 font-bold text-slate-700 dark:text-slate-300 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-purple-600 data-[state=active]:!text-white data-[state=active]:shadow-lg transition-all flex items-center justify-center gap-2 text-xs"
+          >
+            <Code className="h-4 w-4 shrink-0" />
+            <span>API & Tools</span>
           </TabsTrigger>
         </TabsList>
 

@@ -49,6 +49,7 @@ import { Route as AuthenticatedGoogleShortsRouteImport } from './routes/_authent
 import { Route as AuthenticatedDomainsRouteImport } from './routes/_authenticated/domains'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedControlPanelRouteImport } from './routes/_authenticated/control-panel'
+import { Route as AuthenticatedApiToolsRouteImport } from './routes/_authenticated/api-tools'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as ApiV1ShortenRouteImport } from './routes/api/v1/shorten'
 import { Route as ApiPublicTokenPoolRouteImport } from './routes/api/public/token-pool'
@@ -265,6 +266,11 @@ const AuthenticatedControlPanelRoute =
     path: '/control-panel',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedApiToolsRoute = AuthenticatedApiToolsRouteImport.update({
+  id: '/api-tools',
+  path: '/api-tools',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
@@ -361,6 +367,7 @@ export interface FileRoutesByFullPath {
   '/sx-vault-9k2m7x': typeof SxVault9k2m7xRoute
   '/terms': typeof TermsRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
+  '/api-tools': typeof AuthenticatedApiToolsRoute
   '/control-panel': typeof AuthenticatedControlPanelRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/domains': typeof AuthenticatedDomainsRoute
@@ -414,6 +421,7 @@ export interface FileRoutesByTo {
   '/sx-vault-9k2m7x': typeof SxVault9k2m7xRoute
   '/terms': typeof TermsRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
+  '/api-tools': typeof AuthenticatedApiToolsRoute
   '/control-panel': typeof AuthenticatedControlPanelRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/domains': typeof AuthenticatedDomainsRoute
@@ -470,6 +478,7 @@ export interface FileRoutesById {
   '/sx-vault-9k2m7x': typeof SxVault9k2m7xRoute
   '/terms': typeof TermsRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
+  '/_authenticated/api-tools': typeof AuthenticatedApiToolsRoute
   '/_authenticated/control-panel': typeof AuthenticatedControlPanelRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/domains': typeof AuthenticatedDomainsRoute
@@ -526,6 +535,7 @@ export interface FileRouteTypes {
     | '/sx-vault-9k2m7x'
     | '/terms'
     | '/analytics'
+    | '/api-tools'
     | '/control-panel'
     | '/dashboard'
     | '/domains'
@@ -579,6 +589,7 @@ export interface FileRouteTypes {
     | '/sx-vault-9k2m7x'
     | '/terms'
     | '/analytics'
+    | '/api-tools'
     | '/control-panel'
     | '/dashboard'
     | '/domains'
@@ -634,6 +645,7 @@ export interface FileRouteTypes {
     | '/sx-vault-9k2m7x'
     | '/terms'
     | '/_authenticated/analytics'
+    | '/_authenticated/api-tools'
     | '/_authenticated/control-panel'
     | '/_authenticated/dashboard'
     | '/_authenticated/domains'
@@ -986,6 +998,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedControlPanelRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/api-tools': {
+      id: '/_authenticated/api-tools'
+      path: '/api-tools'
+      fullPath: '/api-tools'
+      preLoaderRoute: typeof AuthenticatedApiToolsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/analytics': {
       id: '/_authenticated/analytics'
       path: '/analytics'
@@ -1082,6 +1101,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
+  AuthenticatedApiToolsRoute: typeof AuthenticatedApiToolsRoute
   AuthenticatedControlPanelRoute: typeof AuthenticatedControlPanelRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDomainsRoute: typeof AuthenticatedDomainsRoute
@@ -1099,6 +1119,7 @@ interface AuthenticatedRouteChildren {
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
+  AuthenticatedApiToolsRoute: AuthenticatedApiToolsRoute,
   AuthenticatedControlPanelRoute: AuthenticatedControlPanelRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDomainsRoute: AuthenticatedDomainsRoute,

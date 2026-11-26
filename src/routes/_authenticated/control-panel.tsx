@@ -5923,6 +5923,61 @@ function GoogleLinksTab() {
           </div>
         </div>
 
+        {/* Domain-by-Domain Token Inventory Breakdown */}
+        <div className="rounded-2xl border border-blue-500/20 bg-blue-950/10 p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-border/50 pb-2.5">
+            <div className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-blue-400" />
+              <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+                Domain Token Stock Breakdown (share.google official tokens)
+              </span>
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              ⚡ <strong className="text-foreground">search.app</strong> links consume <strong>0 tokens</strong> and are unlimited
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+            {availableDomains.map((dom) => {
+              const stock = poolQ.data?.byDomain?.[dom] ?? 0;
+              const hasStock = stock > 0;
+              return (
+                <div
+                  key={dom}
+                  className={`p-3 rounded-xl border transition-all ${
+                    hasStock
+                      ? "bg-emerald-950/20 border-emerald-500/30"
+                      : "bg-rose-950/15 border-rose-500/30"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold text-foreground">{dom}</span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        hasStock
+                          ? "bg-emerald-500/20 text-emerald-400"
+                          : "bg-rose-500/20 text-rose-400"
+                      }`}
+                    >
+                      {hasStock ? `${stock} ready` : "0 stock"}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[11px]">
+                    <span className="text-muted-foreground">share.google:</span>
+                    <span className={`font-mono font-bold ${hasStock ? "text-emerald-300" : "text-rose-400"}`}>
+                      {stock} {stock === 1 ? "token" : "tokens"}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span>search.app:</span>
+                    <span className="text-emerald-400 font-semibold">Unlimited (0 tokens)</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Refill / PC Worker Instruction */}
         <div className="rounded-2xl border border-border/70 bg-background/60 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-muted-foreground">
