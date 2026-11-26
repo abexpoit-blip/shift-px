@@ -263,7 +263,7 @@ async function computeDashboardPayload(
       const cacheKey = `user:dash_stats:${context.userId}`;
       const cached = await redisGet(cacheKey);
       if (cached) return { data: cached, error: null };
-      const res = await context.supabase.rpc("get_dashboard_stats" as never, { _user_id: context.userId } as never);
+      const res: any = await context.supabase.rpc("get_dashboard_stats" as never, { _user_id: context.userId } as never);
       if (res.data) void redisSet(cacheKey, res.data, 60_000);
       return res;
     })(),

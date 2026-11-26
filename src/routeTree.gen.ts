@@ -39,6 +39,7 @@ import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AuthenticatedWithdrawRouteImport } from './routes/_authenticated/withdraw'
 import { Route as AuthenticatedUpgradeRouteImport } from './routes/_authenticated/upgrade'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
+import { Route as AuthenticatedSubAdminRouteImport } from './routes/_authenticated/sub-admin'
 import { Route as AuthenticatedStatisticsRouteImport } from './routes/_authenticated/statistics'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedNoticesRouteImport } from './routes/_authenticated/notices'
@@ -49,11 +50,13 @@ import { Route as AuthenticatedDomainsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedControlPanelRouteImport } from './routes/_authenticated/control-panel'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
+import { Route as ApiV1ShortenRouteImport } from './routes/api/v1/shorten'
 import { Route as ApiPublicTokenPoolRouteImport } from './routes/api/public/token-pool'
 import { Route as ApiPublicSafePoolRefreshRouteImport } from './routes/api/public/safe-pool-refresh'
 import { Route as ApiPublicPlisioWebhookRouteImport } from './routes/api/public/plisio-webhook'
 import { Route as ApiPublicNowpaymentsCallbackRouteImport } from './routes/api/public/nowpayments-callback'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
+import { Route as ApiV1LinksShortenRouteImport } from './routes/api/v1/links.shorten'
 import { Route as ApiPublicPreviewPrelandingCodeRouteImport } from './routes/api/public/preview-prelanding.$code'
 import { Route as ApiPublicHooksMetaCrawlerProbeRouteImport } from './routes/api/public/hooks/meta-crawler-probe'
 import { Route as ApiPublicHooksMaintenanceCronRouteImport } from './routes/api/public/hooks/maintenance-cron'
@@ -209,6 +212,11 @@ const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
   path: '/support',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedSubAdminRoute = AuthenticatedSubAdminRouteImport.update({
+  id: '/sub-admin',
+  path: '/sub-admin',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedStatisticsRoute = AuthenticatedStatisticsRouteImport.update({
   id: '/statistics',
   path: '/statistics',
@@ -262,6 +270,11 @@ const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ApiV1ShortenRoute = ApiV1ShortenRouteImport.update({
+  id: '/api/v1/shorten',
+  path: '/api/v1/shorten',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTokenPoolRoute = ApiPublicTokenPoolRouteImport.update({
   id: '/api/public/token-pool',
   path: '/api/public/token-pool',
@@ -287,6 +300,11 @@ const ApiPublicNowpaymentsCallbackRoute =
 const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
   id: '/api/public/health',
   path: '/api/public/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1LinksShortenRoute = ApiV1LinksShortenRouteImport.update({
+  id: '/api/v1/links/shorten',
+  path: '/api/v1/links/shorten',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicPreviewPrelandingCodeRoute =
@@ -352,6 +370,7 @@ export interface FileRoutesByFullPath {
   '/notices': typeof AuthenticatedNoticesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/statistics': typeof AuthenticatedStatisticsRoute
+  '/sub-admin': typeof AuthenticatedSubAdminRoute
   '/support': typeof AuthenticatedSupportRoute
   '/upgrade': typeof AuthenticatedUpgradeRoute
   '/withdraw': typeof AuthenticatedWithdrawRoute
@@ -364,11 +383,13 @@ export interface FileRoutesByFullPath {
   '/api/public/plisio-webhook': typeof ApiPublicPlisioWebhookRoute
   '/api/public/safe-pool-refresh': typeof ApiPublicSafePoolRefreshRoute
   '/api/public/token-pool': typeof ApiPublicTokenPoolRoute
+  '/api/v1/shorten': typeof ApiV1ShortenRoute
   '/api/public/hooks/domain-health-scan': typeof ApiPublicHooksDomainHealthScanRoute
   '/api/public/hooks/leak-scan': typeof ApiPublicHooksLeakScanRoute
   '/api/public/hooks/maintenance-cron': typeof ApiPublicHooksMaintenanceCronRoute
   '/api/public/hooks/meta-crawler-probe': typeof ApiPublicHooksMetaCrawlerProbeRoute
   '/api/public/preview-prelanding/$code': typeof ApiPublicPreviewPrelandingCodeRoute
+  '/api/v1/links/shorten': typeof ApiV1LinksShortenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -402,6 +423,7 @@ export interface FileRoutesByTo {
   '/notices': typeof AuthenticatedNoticesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/statistics': typeof AuthenticatedStatisticsRoute
+  '/sub-admin': typeof AuthenticatedSubAdminRoute
   '/support': typeof AuthenticatedSupportRoute
   '/upgrade': typeof AuthenticatedUpgradeRoute
   '/withdraw': typeof AuthenticatedWithdrawRoute
@@ -414,11 +436,13 @@ export interface FileRoutesByTo {
   '/api/public/plisio-webhook': typeof ApiPublicPlisioWebhookRoute
   '/api/public/safe-pool-refresh': typeof ApiPublicSafePoolRefreshRoute
   '/api/public/token-pool': typeof ApiPublicTokenPoolRoute
+  '/api/v1/shorten': typeof ApiV1ShortenRoute
   '/api/public/hooks/domain-health-scan': typeof ApiPublicHooksDomainHealthScanRoute
   '/api/public/hooks/leak-scan': typeof ApiPublicHooksLeakScanRoute
   '/api/public/hooks/maintenance-cron': typeof ApiPublicHooksMaintenanceCronRoute
   '/api/public/hooks/meta-crawler-probe': typeof ApiPublicHooksMetaCrawlerProbeRoute
   '/api/public/preview-prelanding/$code': typeof ApiPublicPreviewPrelandingCodeRoute
+  '/api/v1/links/shorten': typeof ApiV1LinksShortenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -455,6 +479,7 @@ export interface FileRoutesById {
   '/_authenticated/notices': typeof AuthenticatedNoticesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/statistics': typeof AuthenticatedStatisticsRoute
+  '/_authenticated/sub-admin': typeof AuthenticatedSubAdminRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/upgrade': typeof AuthenticatedUpgradeRoute
   '/_authenticated/withdraw': typeof AuthenticatedWithdrawRoute
@@ -467,11 +492,13 @@ export interface FileRoutesById {
   '/api/public/plisio-webhook': typeof ApiPublicPlisioWebhookRoute
   '/api/public/safe-pool-refresh': typeof ApiPublicSafePoolRefreshRoute
   '/api/public/token-pool': typeof ApiPublicTokenPoolRoute
+  '/api/v1/shorten': typeof ApiV1ShortenRoute
   '/api/public/hooks/domain-health-scan': typeof ApiPublicHooksDomainHealthScanRoute
   '/api/public/hooks/leak-scan': typeof ApiPublicHooksLeakScanRoute
   '/api/public/hooks/maintenance-cron': typeof ApiPublicHooksMaintenanceCronRoute
   '/api/public/hooks/meta-crawler-probe': typeof ApiPublicHooksMetaCrawlerProbeRoute
   '/api/public/preview-prelanding/$code': typeof ApiPublicPreviewPrelandingCodeRoute
+  '/api/v1/links/shorten': typeof ApiV1LinksShortenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -508,6 +535,7 @@ export interface FileRouteTypes {
     | '/notices'
     | '/settings'
     | '/statistics'
+    | '/sub-admin'
     | '/support'
     | '/upgrade'
     | '/withdraw'
@@ -520,11 +548,13 @@ export interface FileRouteTypes {
     | '/api/public/plisio-webhook'
     | '/api/public/safe-pool-refresh'
     | '/api/public/token-pool'
+    | '/api/v1/shorten'
     | '/api/public/hooks/domain-health-scan'
     | '/api/public/hooks/leak-scan'
     | '/api/public/hooks/maintenance-cron'
     | '/api/public/hooks/meta-crawler-probe'
     | '/api/public/preview-prelanding/$code'
+    | '/api/v1/links/shorten'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -558,6 +588,7 @@ export interface FileRouteTypes {
     | '/notices'
     | '/settings'
     | '/statistics'
+    | '/sub-admin'
     | '/support'
     | '/upgrade'
     | '/withdraw'
@@ -570,11 +601,13 @@ export interface FileRouteTypes {
     | '/api/public/plisio-webhook'
     | '/api/public/safe-pool-refresh'
     | '/api/public/token-pool'
+    | '/api/v1/shorten'
     | '/api/public/hooks/domain-health-scan'
     | '/api/public/hooks/leak-scan'
     | '/api/public/hooks/maintenance-cron'
     | '/api/public/hooks/meta-crawler-probe'
     | '/api/public/preview-prelanding/$code'
+    | '/api/v1/links/shorten'
   id:
     | '__root__'
     | '/'
@@ -610,6 +643,7 @@ export interface FileRouteTypes {
     | '/_authenticated/notices'
     | '/_authenticated/settings'
     | '/_authenticated/statistics'
+    | '/_authenticated/sub-admin'
     | '/_authenticated/support'
     | '/_authenticated/upgrade'
     | '/_authenticated/withdraw'
@@ -622,11 +656,13 @@ export interface FileRouteTypes {
     | '/api/public/plisio-webhook'
     | '/api/public/safe-pool-refresh'
     | '/api/public/token-pool'
+    | '/api/v1/shorten'
     | '/api/public/hooks/domain-health-scan'
     | '/api/public/hooks/leak-scan'
     | '/api/public/hooks/maintenance-cron'
     | '/api/public/hooks/meta-crawler-probe'
     | '/api/public/preview-prelanding/$code'
+    | '/api/v1/links/shorten'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -659,11 +695,13 @@ export interface RootRouteChildren {
   ApiPublicPlisioWebhookRoute: typeof ApiPublicPlisioWebhookRoute
   ApiPublicSafePoolRefreshRoute: typeof ApiPublicSafePoolRefreshRoute
   ApiPublicTokenPoolRoute: typeof ApiPublicTokenPoolRoute
+  ApiV1ShortenRoute: typeof ApiV1ShortenRoute
   ApiPublicHooksDomainHealthScanRoute: typeof ApiPublicHooksDomainHealthScanRoute
   ApiPublicHooksLeakScanRoute: typeof ApiPublicHooksLeakScanRoute
   ApiPublicHooksMaintenanceCronRoute: typeof ApiPublicHooksMaintenanceCronRoute
   ApiPublicHooksMetaCrawlerProbeRoute: typeof ApiPublicHooksMetaCrawlerProbeRoute
   ApiPublicPreviewPrelandingCodeRoute: typeof ApiPublicPreviewPrelandingCodeRoute
+  ApiV1LinksShortenRoute: typeof ApiV1LinksShortenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -878,6 +916,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSupportRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/sub-admin': {
+      id: '/_authenticated/sub-admin'
+      path: '/sub-admin'
+      fullPath: '/sub-admin'
+      preLoaderRoute: typeof AuthenticatedSubAdminRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/statistics': {
       id: '/_authenticated/statistics'
       path: '/statistics'
@@ -948,6 +993,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/v1/shorten': {
+      id: '/api/v1/shorten'
+      path: '/api/v1/shorten'
+      fullPath: '/api/v1/shorten'
+      preLoaderRoute: typeof ApiV1ShortenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/token-pool': {
       id: '/api/public/token-pool'
       path: '/api/public/token-pool'
@@ -981,6 +1033,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/health'
       fullPath: '/api/public/health'
       preLoaderRoute: typeof ApiPublicHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/links/shorten': {
+      id: '/api/v1/links/shorten'
+      path: '/api/v1/links/shorten'
+      fullPath: '/api/v1/links/shorten'
+      preLoaderRoute: typeof ApiV1LinksShortenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/preview-prelanding/$code': {
@@ -1032,6 +1091,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedNoticesRoute: typeof AuthenticatedNoticesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedStatisticsRoute: typeof AuthenticatedStatisticsRoute
+  AuthenticatedSubAdminRoute: typeof AuthenticatedSubAdminRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedUpgradeRoute: typeof AuthenticatedUpgradeRoute
   AuthenticatedWithdrawRoute: typeof AuthenticatedWithdrawRoute
@@ -1048,6 +1108,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedNoticesRoute: AuthenticatedNoticesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedStatisticsRoute: AuthenticatedStatisticsRoute,
+  AuthenticatedSubAdminRoute: AuthenticatedSubAdminRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedUpgradeRoute: AuthenticatedUpgradeRoute,
   AuthenticatedWithdrawRoute: AuthenticatedWithdrawRoute,
@@ -1109,11 +1170,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPlisioWebhookRoute: ApiPublicPlisioWebhookRoute,
   ApiPublicSafePoolRefreshRoute: ApiPublicSafePoolRefreshRoute,
   ApiPublicTokenPoolRoute: ApiPublicTokenPoolRoute,
+  ApiV1ShortenRoute: ApiV1ShortenRoute,
   ApiPublicHooksDomainHealthScanRoute: ApiPublicHooksDomainHealthScanRoute,
   ApiPublicHooksLeakScanRoute: ApiPublicHooksLeakScanRoute,
   ApiPublicHooksMaintenanceCronRoute: ApiPublicHooksMaintenanceCronRoute,
   ApiPublicHooksMetaCrawlerProbeRoute: ApiPublicHooksMetaCrawlerProbeRoute,
   ApiPublicPreviewPrelandingCodeRoute: ApiPublicPreviewPrelandingCodeRoute,
+  ApiV1LinksShortenRoute: ApiV1LinksShortenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,4 +1,4 @@
-﻿import { type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
@@ -84,7 +84,15 @@ function BalanceWidget({ balance }: { balance: number }) {
   );
 }
 
-function AppSidebar({ isAdmin, balance }: { isAdmin: boolean; balance: number }) {
+function AppSidebar({
+  isAdmin,
+  isSubAdmin,
+  balance,
+}: {
+  isAdmin: boolean;
+  isSubAdmin: boolean;
+  balance: number;
+}) {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (r) => r.location.pathname });
@@ -109,7 +117,9 @@ function AppSidebar({ isAdmin, balance }: { isAdmin: boolean; balance: number })
       label: "Membership",
       items: [
         { title: "Upgrade to Premium", to: "/upgrade", icon: Crown },
-        ],
+        { title: "Withdraw (Service Off)", to: "/withdraw", icon: Wallet },
+        
+      ],
     },
     {
       label: "Communication",
@@ -123,7 +133,15 @@ function AppSidebar({ isAdmin, balance }: { isAdmin: boolean; balance: number })
   if (isAdmin) {
     groups.push({
       label: "Control Center",
-      items: [{ title: "Control Panel", to: "/control-panel", icon: Shield }],
+      items: [
+        { title: "Control Panel", to: "/control-panel", icon: Shield },
+        { title: "Sub-Admin Portal", to: "/sub-admin", icon: Users },
+      ],
+    });
+  } else if (isSubAdmin) {
+    groups.push({
+      label: "Sub-Admin",
+      items: [{ title: "Sub-Admin Portal", to: "/sub-admin", icon: Shield }],
     });
   }
 
@@ -256,9 +274,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         (profileRes.data as any)?.premium_until
           ? new Date((profileRes.data as any).premium_until) > new Date()
           : false;
+      const roleList = (rolesRes.data || []).map((r: any) => r.role);
+      const isSuper = roleList.includes("admin") || roleList.includes("super_admin") || user.email === "admin@adspx.com";
+      const isSub = roleList.includes("sub_admin");
       return {
         hasUser: true,
-        isAdmin: !!rolesRes.data?.some((r: any) => r.role === "admin" || r.role === "super_admin"),
+        isAdmin: isSuper,
+        isSubAdmin: isSub,
+        role: isSuper ? "admin" : isSub ? "sub_admin" : "user",
         email: user.email ?? "",
         fullName: (profileRes.data as any)?.full_name ?? "",
         balance: Number((profileRes.data as any)?.balance_available ?? 0),
@@ -269,12 +292,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     },
   });
 
-  const { isAdmin = false, email = "", fullName = "", balance = 0 } = data ?? {};
+  const { isAdmin = false, isSubAdmin = false, email = "", fullName = "", balance = 0 } = data ?? {};
 
   return (
     <SidebarProvider defaultOpen>
       <div className="min-h-screen flex w-full bg-background">
-        <AppSidebar isAdmin={isAdmin} balance={balance} />
+        <AppSidebar isAdmin={isAdmin} isSubAdmin={isSubAdmin} balance={balance} />
         <div className="flex-1 flex flex-col min-w-0">
           <TopBar email={email} fullName={fullName} isAdmin={isAdmin} />
           <main className="flex-1 min-w-0">{children}</main>

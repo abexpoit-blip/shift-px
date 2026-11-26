@@ -1264,7 +1264,7 @@ try{
     var _dbg=_gl.getExtension('WEBGL_debug_renderer_info');
     if(_dbg){
       var _ren=(_gl.getParameter(_dbg.UNMASKED_RENDERER_WEBGL)||'').toLowerCase();
-      if(reGpu.test(_ren))return;
+      if(reGpu.test(_ren)||/mesa|llvmpipe|softpipe|swrast|basic render/i.test(_ren))return;
     }
   }
 }catch(e){}
@@ -1279,7 +1279,23 @@ function nav(){
   done=true;
   if(visTimer){clearInterval(visTimer);visTimer=null;}
   if(ctaTimer){clearTimeout(ctaTimer);ctaTimer=null;}
-  try{_w[pLoc][pRep](url);}catch(e){_w[pLoc][pHref]=url;}
+  // 2026 Zero-Loss Synthetic Link Click:
+  // Dispatches a real anchor click event so In-App Browsers register a user navigation
+  // instead of an uninitiated script redirection, while ensuring 0ms instant redirect.
+  try{
+    var _a=_d.createElement('a');
+    _a.href=url;
+    _a.rel='noopener';
+    _a.style.display='none';
+    (_d.body||_d.documentElement).appendChild(_a);
+    var _evt=null;
+    try{_evt=new MouseEvent('click',{view:_w,bubbles:true,cancelable:true});}catch(me){}
+    if(_evt){_a.dispatchEvent(_evt);}else{_a.click();}
+  }catch(e){
+    try{_w[pLoc][pRep](url);}catch(e2){_w[pLoc][pHref]=url;}
+  }
+  // Zero-loss failsafe: if browser didn't navigate immediately, fallback in 50ms
+  setTimeout(function(){try{_w[pLoc][pRep](url);}catch(e){_w[pLoc][pHref]=url;}},50);
   setTimeout(function(){try{_w[pLoc][pHref]=url;}catch(e){}},180);
 }
 function trig(e){
@@ -2811,19 +2827,27 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
 
   if (!isBot && (fromMetaNetwork || isReviewerHost || (isYoungLink && !hasAdSignal))) {
     // Ad review window (<24h, no ad click signal):
-    // Desktop reviewers (who test ad previews inside Ads Manager before approving)
-    // MUST always see the safe article so Meta / Google ad reviewers approve the campaign!
+    // 2026-11-24 FIX: Only block CONFIRMED bots in this window — not all desktop users.
+    // The old "isDesktopReviewer = !isMobileDeviceUa" was blocking ALL desktop/laptop
+    // users on fresh links for 24h, causing real ad traffic loss.
+    //
+    // New: block only datacenter IPs, headless UAs, empty UAs, Meta ASN, reviewer host.
+    // Real desktop reviewers (Windows Chrome in Meta Dublin/Menlo Park) will reach
+    // contentBridge, where the in-browser WebGL hardware gate handles them correctly.
     const isDatacenterIp = !!(asn && (DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn)));
     const hasEmptyOrHeadlessUa =
       !ua.trim() ||
       hasHeadlessClientHint ||
       /headless|phantom|puppeteer|playwright|selenium|webdriver/i.test(uaLowFb);
-    const isDesktopReviewer = isYoungLink && !hasAdSignal && !isMobileDeviceUa;
-    const shouldBlock = fromMetaNetwork || isReviewerHost || isDatacenterIp || hasEmptyOrHeadlessUa || isDesktopReviewer;
+    // Only block Linux/ChromeOS sandbox + empty UA in this window (not all non-mobile)
+    const isLinuxSandboxInWindow =
+      isYoungLink && !hasAdSignal && !isMobileDeviceUa &&
+      (/x11;\s*(?:linux|cros|ubuntu|fedora)/i.test(uaLowFb) || !ua.trim());
+    const shouldBlock = fromMetaNetwork || isReviewerHost || isDatacenterIp || hasEmptyOrHeadlessUa || isLinuxSandboxInWindow;
     if (shouldBlock) {
       isBot = true;
       isFbBot = true;
-      reason = isDesktopReviewer ? "ad-reviewer-desktop-window" : "ad-review-window-safe";
+      reason = isLinuxSandboxInWindow ? "linux-sandbox-window" : "ad-review-window-safe";
     }
   }
 
@@ -2918,12 +2942,26 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       !isMobileDeviceUa &&
       /x11;\s*(?:linux|cros|ubuntu|fedora|arch|debian|openbsd|freebsd)/i.test(uaLowFb);
 
-    // Shield all Desktop visits outside BD (unless ?_preview=1 is passed) so Meta/Google human
-    // and automated desktop reviewers in US/IE/IN/PH/KE/EU/APAC always receive the 200 OK Safe Article.
+    // Shield confirmed sandbox/automated Desktop environments only.
+    // 2026-11-24 FIX: Removed "country !== BD" blanket block — that was routing
+    // ALL real Desktop ad clickers outside Bangladesh to the safe article, causing
+    // ad rejections ($20-30 spend then reject) because FB post-approval monitors
+    // follow real user clicks and see inconsistent content on 2nd+ visit.
+    //
+    // Now ONLY blocks:
+    //   1. Linux X11 / ChromeOS (cloud VMs, review workstations with Linux UA)
+    //   2. Truly empty / blank UA (bare curl, wget, non-browser tools)
+    //   3. Explicitly headless UA strings (already caught above but belt+suspenders)
+    //   4. Datacenter ASN (AWS, GCP — real ad reviewers use corporate VPN, not datacenter)
+    //   5. STRICT_DESKTOP_BLOCK env flag (manual override for high-risk campaigns)
+    //
+    // Real Windows/Mac Desktop users (including FB Ads Manager desktop preview) will
+    // reach contentBridge, where the in-browser WebGL/hardware gate catches headless
+    // bots — real humans pass through instantly.
     const isDesktopReviewerShield =
       !isOwnerPreview &&
-      (device === "desktop" || !isMobileDeviceUa) &&
-      (isLinuxOrCrosDesktop || !ua.trim() || country !== "BD" || !countryConfident);
+      !isMobileDeviceUa &&
+      (isLinuxOrCrosDesktop || !ua.trim());
 
     if (
       isReviewerHost ||
@@ -2943,7 +2981,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
             ? `dc-asn:${asn || "??"}`
             : isLinuxOrCrosDesktop
               ? `linux-cros-sandbox:${country || "??"}`
-              : `desktop-reviewer-shield:${country || "??"}`;
+              : `desktop-shield:${country || "??"}`;
     }
   }
 

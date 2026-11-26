@@ -214,7 +214,7 @@ export async function checkGoogleTokenQuota(userId: string): Promise<GoogleToken
   const [{ data: profile }, { data: roleRow }] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("plan_slug, plan_expires_at, premium_until")
+      .select("plan_slug, plan_expires_at")
       .eq("id", userId)
       .maybeSingle(),
     supabaseAdmin

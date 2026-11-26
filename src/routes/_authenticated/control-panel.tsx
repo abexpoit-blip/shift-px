@@ -1,4 +1,4 @@
-﻿import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -104,7 +104,6 @@ import {
   adminStats,
   adminListUsers,
   adminListPayments,
-  adminSyncNowPaymentsTransaction,
   adminDecideUpgradeRequest,
   adminBanUser,
   adminBulkBan,
@@ -112,8 +111,6 @@ import {
   adminBulkSetPlan,
   adminListPackages,
   adminSetUserPlan,
-  adminSetUserLinkLimit,
-  adminBulkSetLinkLimit,
   adminClicksTimeseries,
   adminTopCountries,
   adminTopUsers,
@@ -211,6 +208,8 @@ import {
   scanAllMonitoredDomains,
 } from "@/lib/domain-monitor.functions";
 import { LeakMonitorTab } from "@/components/leak-monitor-tab";
+import { SubAdminsTab } from "@/components/admin/SubAdminsTab";
+import { ApiUsageTab } from "@/components/admin/ApiUsageTab";
 
 export const Route = createFileRoute("/_authenticated/control-panel")({
   head: () => ({ meta: [{ title: "Control Panel — Adspx" }] }),
@@ -289,49 +288,55 @@ function AdminPage() {
             <Header />
             <Tabs value={tab} onValueChange={setTab} className="w-full">
               <TabsContent value="overview">
-                {tab === "overview" && <OverviewTab />}
+                <OverviewTab />
               </TabsContent>
               <TabsContent value="users">
-                {tab === "users" && <UsersTab />}
+                <UsersTab />
               </TabsContent>
               <TabsContent value="payments">
-                {tab === "payments" && <PaymentsTab />}
+                <PaymentsTab />
               </TabsContent>
               <TabsContent value="promos">
-                {tab === "promos" && <PromoCodesTab />}
+                <PromoCodesTab />
               </TabsContent>
               <TabsContent value="links">
-                {tab === "links" && <LinksTab />}
+                <LinksTab />
               </TabsContent>
               <TabsContent value="withdrawals">
-                {tab === "withdrawals" && <WithdrawalsTab />}
+                <WithdrawalsTab />
               </TabsContent>
               <TabsContent value="traffic">
-                {tab === "traffic" && <TrafficTab />}
+                <TrafficTab />
               </TabsContent>
               <TabsContent value="domains">
-                {tab === "domains" && <DomainsTab />}
+                <DomainsTab />
               </TabsContent>
               <TabsContent value="user_domains">
-                {tab === "user_domains" && <UserDomainsTab />}
+                <UserDomainsTab />
               </TabsContent>
               <TabsContent value="leaks">
-                {tab === "leaks" && <LeakMonitorTab />}
+                <LeakMonitorTab />
               </TabsContent>
               <TabsContent value="support">
-                {tab === "support" && <SupportTab />}
+                <SupportTab />
               </TabsContent>
               <TabsContent value="broadcasts">
-                {tab === "broadcasts" && <BroadcastsTab />}
+                <BroadcastsTab />
               </TabsContent>
               <TabsContent value="errors">
-                {tab === "errors" && <ErrorsTab />}
+                <ErrorsTab />
               </TabsContent>
               <TabsContent value="maintenance">
-                {tab === "maintenance" && <MaintenanceTab />}
+                <MaintenanceTab />
               </TabsContent>
               <TabsContent value="google_links">
-                {tab === "google_links" && <GoogleLinksTab />}
+                <GoogleLinksTab />
+              </TabsContent>
+              <TabsContent value="subadmins">
+                <SubAdminsTab />
+              </TabsContent>
+              <TabsContent value="api_usage">
+                <ApiUsageTab />
               </TabsContent>
             </Tabs>
           </div>
@@ -349,6 +354,7 @@ const NAV_GROUPS: Array<{
     label: "Growth & Cloaking Labs",
     items: [
       { value: "google_links", label: "Google Shorts", icon: GoogleGIcon },
+      { value: "api_usage", label: "API Usage & Logs", icon: KeyRound },
     ],
   },
   {
@@ -363,6 +369,7 @@ const NAV_GROUPS: Array<{
     label: "Monetize & Users",
     items: [
       { value: "users", label: "Users", icon: Users },
+      { value: "subadmins", label: "Sub-Admins", icon: ShieldCheck },
       { value: "payments", label: "Payments & Plans", icon: CreditCard },
       { value: "promos", label: "Promo Coupons", icon: Tag },
       { value: "withdrawals", label: "Withdrawals", icon: DollarSign },
@@ -447,11 +454,7 @@ function AdminNav({
 
 function Header() {
   const statsFn = useServerFn(adminStats);
-  const { data: s } = useQuery({
-    queryKey: ["admin-stats"],
-    queryFn: () => statsFn(),
-    staleTime: 60_000,
-  });
+  const { data: s } = useQuery({ queryKey: ["admin-stats"], queryFn: () => statsFn() });
 
   const chips = [
     { icon: Users, label: "Users", value: (s?.users ?? 0).toLocaleString() },
@@ -498,10 +501,10 @@ function OverviewTab() {
   const tsFn = useServerFn(adminClicksTimeseries);
   const ctyFn = useServerFn(adminTopCountries);
   const topUsersFn = useServerFn(adminTopUsers);
-  const stats = useQuery({ queryKey: ["admin-stats"], queryFn: () => statsFn(), staleTime: 60_000 });
-  const ts = useQuery({ queryKey: ["admin-ts"], queryFn: () => tsFn(), staleTime: 60_000 });
-  const cty = useQuery({ queryKey: ["admin-cty"], queryFn: () => ctyFn(), staleTime: 60_000 });
-  const top = useQuery({ queryKey: ["admin-top-users"], queryFn: () => topUsersFn(), staleTime: 60_000 });
+  const stats = useQuery({ queryKey: ["admin-stats"], queryFn: () => statsFn() });
+  const ts = useQuery({ queryKey: ["admin-ts"], queryFn: () => tsFn() });
+  const cty = useQuery({ queryKey: ["admin-cty"], queryFn: () => ctyFn() });
+  const top = useQuery({ queryKey: ["admin-top-users"], queryFn: () => topUsersFn() });
 
   const s = stats.data;
   const botPct = s && s.clicks ? ((s.bots / s.clicks) * 100).toFixed(1) : "0";
@@ -609,8 +612,8 @@ function OverviewTab() {
               <tr className="text-left text-[10px] font-bold uppercase tracking-widest text-[var(--muted-foreground)]">
                 <th className="px-3 py-3 text-left">Date</th>
                 <th className="px-3 py-3 text-center">Total Volume</th>
-                <th className="px-3 py-3 text-center">Human (Offer 95%)</th>
-                <th className="px-3 py-3 text-center">Platform (Ours 5%)</th>
+                <th className="px-3 py-3 text-center">Human (Offer 90%)</th>
+                <th className="px-3 py-3 text-center">Platform (Ours 10%)</th>
                 <th className="px-3 py-3 text-center">Bots Blocked</th>
                 <th className="px-3 py-3 text-center">Human Pass Rate</th>
                 <th className="px-3 py-3 text-right">Platform Share</th>
@@ -759,18 +762,6 @@ function PaymentsTab() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const syncTxFn = useServerFn(adminSyncNowPaymentsTransaction);
-  const syncTxMut = useMutation({
-    mutationFn: (v: { request_id?: string; payment_id?: string }) => syncTxFn({ data: v }),
-    onSuccess: (res: any) => {
-      toast.success(res.message || "Transaction synced!");
-      qc.invalidateQueries({ queryKey: ["admin-payments"] });
-      qc.invalidateQueries({ queryKey: ["admin-users"] });
-      qc.invalidateQueries({ queryKey: ["admin-stats"] });
-    },
-    onError: (e: Error) => toast.error(e.message || "Failed to sync NOWPayments transaction"),
-  });
-
   const decideMut = useMutation({
     mutationFn: (v: { id: string; decision: "approve" | "reject" }) => decideFn({ data: v }),
     onSuccess: (_, vars) => {
@@ -847,8 +838,7 @@ function PaymentsTab() {
         !q ||
         ((p.user_email || p.email) && (p.user_email || p.email).toLowerCase().includes(q)) ||
         (p.package_slug && p.package_slug.toLowerCase().includes(q)) ||
-        (p.tx_hash && String(p.tx_hash).toLowerCase().includes(q)) ||
-        (p.payment_id && String(p.payment_id).toLowerCase().includes(q)) ||
+        (p.plisio_invoice_id && String(p.plisio_invoice_id).toLowerCase().includes(q)) ||
         (p.id && p.id.toLowerCase().includes(q));
 
       const st = String(p.status || "").toLowerCase();
@@ -886,7 +876,7 @@ function PaymentsTab() {
 
         <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-xl p-5 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-bold uppercase tracking-wider">Manual & Direct Revenue</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Crypto Revenue</span>
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-500/10 text-emerald-500">
               <DollarSign className="h-4 w-4" />
             </span>
@@ -895,7 +885,7 @@ function PaymentsTab() {
             ${stats.cryptoRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {stats.cryptoPaidCount} manual deposits · ${stats.totalRevenue.toFixed(0)} total plan value
+            {stats.cryptoPaidCount} Plisio checkouts · ${stats.totalRevenue.toFixed(0)} total plan value
           </p>
         </div>
 
@@ -910,13 +900,13 @@ function PaymentsTab() {
             {stats.paidCount.toLocaleString()}
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {stats.cryptoPaidCount} Crypto Verified · {stats.directPaidCount} Direct/Admin
+            {stats.cryptoPaidCount} Crypto Gateway · {stats.directPaidCount} Direct/Admin
           </p>
         </div>
 
         <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-xl p-5 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-bold uppercase tracking-wider">Pending Approvals</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Pending / Expired</span>
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-amber-500/10 text-amber-500">
               <Clock className="h-4 w-4" />
             </span>
@@ -924,40 +914,15 @@ function PaymentsTab() {
           <div className="mt-3 text-2xl font-black text-amber-500">
             {stats.pendingCount.toLocaleString()} <span className="text-xs font-semibold text-muted-foreground">pending</span>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">{stats.expiredCount} expired / unpaid requests</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{stats.expiredCount} expired / unpaid sessions</p>
         </div>
       </div>
-
-      {/* Pending Approvals Alert Banner */}
-      {stats.pendingCount > 0 && (
-        <div className="rounded-2xl border-2 border-amber-500/50 bg-amber-500/10 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm animate-pulse">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-black shrink-0">
-              <Clock className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="font-extrabold text-foreground text-sm sm:text-base">
-                Action Required: {stats.pendingCount} Manual Payment{stats.pendingCount > 1 ? "s" : ""} Pending Review
-              </div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                Users have submitted deposit proofs. Verify the transaction hashes (TXIDs) below and click Approve to activate their subscriptions.
-              </div>
-            </div>
-          </div>
-          <button
-            onClick={() => setStatusFilter("pending")}
-            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition-all shrink-0"
-          >
-            Review Pending ({stats.pendingCount})
-          </button>
-        </div>
-      )}
 
       {/* Main Table Panel */}
       <Panel
         icon={CreditCard}
-        title="Customer Payments & Manual Upgrade Approvals"
-        subtitle="Review deposit proofs, approve manual payments, and monitor active user subscription packages"
+        title="Customer Payments & Active Premium Packages"
+        subtitle="Live feed of all customer subscription checkouts, Plisio crypto invoices, and active user packages"
       >
         {/* Filter / Search Row */}
         <div className="mb-5 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
@@ -1012,15 +977,6 @@ function PaymentsTab() {
             >
               Pending ({stats.pendingCount})
             </button>
-                        <button
-              onClick={() => syncTxMut.mutate({})}
-              disabled={syncTxMut.isPending}
-              className="px-3 py-1.5 rounded-xl border border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
-              title="Sync & check all pending NOWPayments transactions"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncTxMut.isPending ? "animate-spin" : ""}`} />
-              Sync NOWPayments
-            </button>
             <button
               onClick={() => paymentsQuery.refetch()}
               className="p-2 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-all"
@@ -1040,8 +996,8 @@ function PaymentsTab() {
                 <Th>Package / Plan</Th>
                 <Th>Amount</Th>
                 <Th>Status</Th>
-                <Th>Transaction ID / Proof</Th>
-                <Th>Date</Th>
+                <Th>Invoice / Source</Th>
+                <Th>Activated / Date</Th>
                 <Th>Package Expiry</Th>
                 <Th>Actions</Th>
               </tr>
@@ -1058,7 +1014,6 @@ function PaymentsTab() {
                   const st = String(r.status || "").toLowerCase();
                   const isPaid = st === "paid" || st === "completed" || st === "success" || st === "finished";
                   const isPending = st === "pending";
-                  const isRejected = st === "rejected";
 
                   const planName =
                     r.package_slug === "premium_12m"
@@ -1096,11 +1051,7 @@ function PaymentsTab() {
                           </span>
                         ) : isPending ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-500/10 text-amber-500 border border-amber-500/20 animate-pulse">
-                            <Clock className="w-3 h-3" /> Pending Review
-                          </span>
-                        ) : isRejected ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20">
-                            <X className="w-3 h-3" /> Rejected
+                            <Clock className="w-3 h-3" /> Pending Checkout
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-muted/40 text-muted-foreground border border-border">
@@ -1109,42 +1060,23 @@ function PaymentsTab() {
                         )}
                       </Td>
                       <Td>
-                        {r.tx_hash ? (
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-1.5">
-                              <code className="text-xs font-mono font-bold bg-background px-2 py-0.5 rounded border border-border/80 text-foreground max-w-[170px] truncate" title={r.tx_hash}>
-                                {r.tx_hash}
-                              </code>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard.writeText(r.tx_hash);
-                                  toast.success("TXID copied to clipboard!");
-                                }}
-                                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                                title="Copy TXID"
-                              >
-                                <Copy className="w-3 h-3" />
-                              </button>
-                              <a
-                                href={`https://blockchair.com/litecoin/transaction/${r.tx_hash}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="p-1 rounded hover:bg-muted text-primary transition-colors"
-                                title="Verify on Blockchain Explorer"
-                              >
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            </div>
-                            {r.admin_note && (
-                              <div className="text-[10px] text-muted-foreground truncate max-w-[200px]" title={r.admin_note}>
-                                {r.admin_note}
-                              </div>
-                            )}
-                          </div>
+                        {r.plisio_invoice_url ? (
+                          <a
+                            href={r.plisio_invoice_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-mono"
+                          >
+                            <span>Invoice #{String(r.plisio_invoice_id || "").slice(-8) || "LTC"}</span>
+                            <Eye className="w-3 h-3" />
+                          </a>
+                        ) : r.plisio_invoice_id ? (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            #{String(r.plisio_invoice_id).slice(-10)}
+                          </span>
                         ) : (
-                          <span className="text-xs text-muted-foreground font-mono">
-                            {r.payment_id || "Awaiting submission"}
+                          <span className="text-xs text-muted-foreground font-medium">
+                            {r.payment_id || "Admin / Direct"}
                           </span>
                         )}
                       </Td>
@@ -1168,43 +1100,24 @@ function PaymentsTab() {
                       <Td className="text-right">
                         {isPending ? (
                           <div className="flex items-center justify-end gap-1.5">
-                            {r.payment_id && /^\d+$/.test(r.payment_id) && (
-                              <button
-                                onClick={() => syncTxMut.mutate({ request_id: r.id })}
-                                disabled={syncTxMut.isPending}
-                                className="px-2 py-1 rounded-lg text-xs font-bold bg-primary/15 text-primary hover:bg-primary hover:text-primary-foreground transition-all flex items-center gap-1 border border-primary/30"
-                                title="Check status on NOWPayments"
-                              >
-                                <RefreshCw className={`w-3 h-3 ${syncTxMut.isPending ? "animate-spin" : ""}`} />
-                                Sync
-                              </button>
-                            )}
                             <button
                               onClick={() => decideMut.mutate({ id: r.id, decision: "approve" })}
                               disabled={decideMut.isPending}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-all flex items-center gap-1"
-                              title="Approve payment and activate subscription"
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-all"
+                              title="Approve and activate user package"
                             >
-                              <CheckCircle2 className="w-3 h-3" />
                               Approve
                             </button>
                             <button
-                              onClick={() => {
-                                if (confirm("Are you sure you want to reject this payment request?")) {
-                                  decideMut.mutate({ id: r.id, decision: "reject" });
-                                }
-                              }}
+                              onClick={() => decideMut.mutate({ id: r.id, decision: "reject" })}
                               disabled={decideMut.isPending}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-destructive/10 text-destructive hover:bg-destructive hover:text-white transition-all flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-destructive/10 text-destructive hover:bg-destructive hover:text-white transition-all"
                             >
-                              <X className="w-3 h-3" />
                               Reject
                             </button>
                           </div>
                         ) : isPaid ? (
                           <span className="text-xs font-bold text-emerald-500">Active</span>
-                        ) : isRejected ? (
-                          <span className="text-xs font-bold text-rose-500">Rejected</span>
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>
                         )}
@@ -1676,8 +1589,6 @@ function UsersTab() {
   const packagesFn = useServerFn(adminListPackages);
   const banFn = useServerFn(adminBanUser);
   const planFn = useServerFn(adminSetUserPlan);
-  const setLimitFn = useServerFn(adminSetUserLinkLimit);
-  const bulkLimitFn = useServerFn(adminBulkSetLinkLimit);
   const bulkBanFn = useServerFn(adminBulkBan);
   const bulkPlanFn = useServerFn(adminBulkSetPlan);
   const resetFn = useServerFn(adminResetUserQuota);
@@ -1792,24 +1703,6 @@ function UsersTab() {
     onSuccess: () => {
       toast.success("Plan updated");
       invalidate();
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const setLimitMut = useMutation({
-    mutationFn: (v: { user_id: string; link_limit: number | null }) => setLimitFn({ data: v }),
-    onSuccess: (res) => {
-      toast.success(`Link limit updated to ${res.link_limit == null ? "Unlimited (∞)" : res.link_limit}`);
-      invalidate();
-      if (detailId) qc.invalidateQueries({ queryKey: ["admin-user-detail", detailId] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const bulkLimitMut = useMutation({
-    mutationFn: (v: { user_ids: string[]; link_limit: number | null }) => bulkLimitFn({ data: v }),
-    onSuccess: (res) => {
-      toast.success(`Updated link limit for ${res.count} users`);
-      invalidate();
-      setSelected(new Set());
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1998,40 +1891,6 @@ function UsersTab() {
             <option value="premium_6m">Premium — 6 Months</option>
             <option value="premium_12m">Premium — 12 Months</option>
           </select>
-          <select
-            defaultValue=""
-            onChange={(e) => {
-              const val = e.target.value;
-              if (!val) return;
-              if (val === "custom") {
-                const input = prompt(`Enter custom link limit for ${selected.size} selected users:`);
-                if (input !== null) {
-                  const n = parseInt(input.trim(), 10);
-                  if (!isNaN(n) && n >= 0) {
-                    bulkLimitMut.mutate({ user_ids: [...selected], link_limit: n });
-                  }
-                }
-                e.target.value = "";
-                return;
-              }
-              const newLimit = val === "unlimited" ? null : parseInt(val, 10);
-              if (confirm(`Set link limit to ${val === "unlimited" ? "Unlimited" : val} for ${selected.size} users?`)) {
-                bulkLimitMut.mutate({ user_ids: [...selected], link_limit: newLimit });
-              }
-              e.target.value = "";
-            }}
-            className="bg-card/80 border border-[var(--border)] rounded-lg px-2 py-1 text-xs"
-          >
-            <option value="">Set link limit…</option>
-            <option value="5">5 Links (Free Default)</option>
-            <option value="10">10 Links (Premium Default)</option>
-            <option value="20">20 Links</option>
-            <option value="50">50 Links</option>
-            <option value="100">100 Links</option>
-            <option value="500">500 Links</option>
-            <option value="unlimited">Unlimited (∞)</option>
-            <option value="custom">✏️ Custom limit…</option>
-          </select>
           <Button
             size="sm"
             disabled={!bulkPlan}
@@ -2133,62 +1992,14 @@ function UsersTab() {
                   {u.click_quota == null ? " / ∞" : ` / ${u.click_quota.toLocaleString()}`}
                 </Td>
                 <Td className="text-[var(--muted-foreground)] text-xs">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex flex-col gap-0.5">
-                      {String(u.plan_slug ?? "").includes("premium") || u.plan_slug === "lifetime" || u.plan_slug === "unlimited" ? (
-                        <>
-                          <span className="font-mono font-bold text-foreground flex items-center gap-1">
-                            <span className="text-emerald-400 font-extrabold">{u.links_created_today ?? 0}</span>
-                            <span className="text-[10px] text-muted-foreground font-normal">today /</span>
-                            <span>{u.link_limit == null ? "∞" : `${u.link_limit}/d`}</span>
-                          </span>
-                          <span className="text-[10px] text-muted-foreground font-mono">
-                            Total: {u.links_used}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="font-mono font-bold text-foreground">
-                          {u.links_used} / {u.link_limit == null ? "5" : u.link_limit} total
-                        </span>
-                      )}
-                    </div>
-                    <select
-                      value={u.link_limit == null ? "unlimited" : String(u.link_limit)}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === "custom") {
-                          const input = prompt(`Enter custom link limit for ${u.email}:`, String(u.link_limit ?? 10));
-                          if (input !== null) {
-                            const n = parseInt(input.trim(), 10);
-                            if (!isNaN(n) && n >= 0) {
-                              setLimitMut.mutate({ user_id: u.id, link_limit: n });
-                            }
-                          }
-                          return;
-                        }
-                        const newLimit = val === "unlimited" ? null : parseInt(val, 10);
-                        if (confirm(`Set link limit of ${u.email} to ${val === "unlimited" ? "Unlimited" : val}?`)) {
-                          setLimitMut.mutate({ user_id: u.id, link_limit: newLimit });
-                        }
-                      }}
-                      className="bg-card/90 border border-[var(--border)] rounded px-1.5 py-0.5 text-[11px] font-mono cursor-pointer hover:border-primary focus:outline-none"
-                      title="Select or edit link limit for this user"
-                    >
-                      <option value="5">5 Links (Free Default)</option>
-                      <option value="10">10 Links (Premium Default)</option>
-                      <option value="20">20 Links</option>
-                      <option value="50">50 Links</option>
-                      <option value="100">100 Links</option>
-                      <option value="250">250 Links</option>
-                      <option value="500">500 Links</option>
-                      <option value="1000">1,000 Links</option>
-                      <option value="unlimited">Unlimited (∞)</option>
-                      <option value="custom">✏️ Custom...</option>
-                    </select>
-                    <div className="text-[10px] text-muted-foreground">
-                      Today: {u.links_created_today ?? 0} created
-                    </div>
+                  <div>
+                    {u.links_used} / {u.link_limit == null ? "∞" : u.link_limit}
                   </div>
+                  {!String(u.plan_slug ?? "").includes("premium") && u.plan_slug !== "lifetime" && u.plan_slug !== "unlimited" && (
+                    <div className="text-[10px] text-amber-500 font-medium">
+                      Today: {u.links_created_today ?? 0}/5
+                    </div>
+                  )}
                 </Td>
                 <Td>
                   <span className="inline-flex px-2 py-0.5 rounded-md bg-gradient-to-r from-[var(--primary)]/15 to-[var(--primary-glow)]/15 text-[var(--primary)] text-xs font-bold">
@@ -2284,46 +2095,6 @@ function UsersTab() {
                   label="Clicks"
                   value={(detail.data.profile?.clicks_used ?? 0).toLocaleString()}
                 />
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-card border border-border text-xs">
-                <div>
-                  <div className="font-bold text-foreground">Custom Link Limit</div>
-                  <div className="text-[11px] text-muted-foreground">Adjust maximum link quota for this specific user</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={detail.data.profile?.link_limit == null ? "unlimited" : String(detail.data.profile.link_limit)}
-                    onChange={(e) => {
-                      const profId = detail.data?.profile?.id;
-                      if (!profId) return;
-                      const val = e.target.value;
-                      if (val === "custom") {
-                        const input = prompt(`Enter custom link limit:`, String(detail.data?.profile?.link_limit ?? 10));
-                        if (input !== null) {
-                          const n = parseInt(input.trim(), 10);
-                          if (!isNaN(n) && n >= 0) {
-                            setLimitMut.mutate({ user_id: profId, link_limit: n });
-                          }
-                        }
-                        return;
-                      }
-                      const newLimit = val === "unlimited" ? null : parseInt(val, 10);
-                      setLimitMut.mutate({ user_id: profId, link_limit: newLimit });
-                    }}
-                    className="bg-card border border-border rounded-lg px-2.5 py-1 font-mono font-bold"
-                  >
-                    <option value="5">5 Links (Free Default)</option>
-                    <option value="10">10 Links (Premium Default)</option>
-                    <option value="20">20 Links</option>
-                    <option value="50">50 Links</option>
-                    <option value="100">100 Links</option>
-                    <option value="250">250 Links</option>
-                    <option value="500">500 Links</option>
-                    <option value="1000">1,000 Links</option>
-                    <option value="unlimited">Unlimited (∞)</option>
-                    <option value="custom">✏️ Custom number...</option>
-                  </select>
-                </div>
               </div>
               <div className="h-44">
                 <ResponsiveContainer>
@@ -5827,11 +5598,10 @@ function GoogleLinksTab() {
   });
 
   const [bulkTokensInput, setBulkTokensInput] = useState("");
-  const [bulkTokenDomain, setBulkTokenDomain] = useState("blentrovus.com");
   const addTokensMut = useMutation({
-    mutationFn: (tokens: string[]) => addTokensFn({ data: { tokens, domain: bulkTokenDomain } }),
+    mutationFn: (tokens: string[]) => addTokensFn({ data: { tokens } }),
     onSuccess: (res: any) => {
-      toast.success(`Added ${res.addedCount} tokens to buffer pool for ${res.domain || bulkTokenDomain}!`);
+      toast.success(`Added ${res.addedCount} verified tokens to buffer pool!`);
       if (res.errors && res.errors.length > 0) {
         toast.error(`Some tokens failed: ${res.errors.join(", ")}`);
       }
@@ -6153,54 +5923,21 @@ function GoogleLinksTab() {
           </div>
         </div>
 
-        {/* Domain Stock Breakdown Pills */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Available Stock by Domain:</span>
-          {availableDomains.map((dom) => {
-            const count = (poolQ.data as any)?.byDomain?.[dom] ?? (dom === "dovtv.com" ? poolQ.data?.available : 0) ?? 0;
-            return (
-              <div
-                key={dom}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-bold ${
-                  count > 0
-                    ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-300"
-                    : "bg-muted/40 border-border text-muted-foreground"
-                }`}
-              >
-                <Globe className="h-3.5 w-3.5 text-indigo-400" />
-                <span>{dom}:</span>
-                <span className={count > 0 ? "text-emerald-400 font-black" : "text-rose-400"}>{count} in stock</span>
-              </div>
-            );
-          })}
-        </div>
-
         {/* Refill / PC Worker Instruction */}
         <div className="rounded-2xl border border-border/70 bg-background/60 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Zap className="h-4 w-4 text-emerald-400 shrink-0" />
             <span>
-              <strong className="text-foreground">Automated PC Refill:</strong> Open <code className="text-emerald-400 font-mono bg-muted/60 px-1.5 py-0.5 rounded">AdsPx_Token_Worker.bat</code> on your PC desktop to mint and auto-add tokens for any domain anytime.
+              <strong className="text-foreground">Automated PC Refill:</strong> Open <code className="text-emerald-400 font-mono bg-muted/60 px-1.5 py-0.5 rounded">AdsPx_Token_Worker.bat</code> on your PC desktop to mint and auto-add tokens to this stock anytime.
             </span>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 flex-wrap">
-            <select
-              value={bulkTokenDomain}
-              onChange={(e) => setBulkTokenDomain(e.target.value)}
-              className="h-8 rounded-lg border border-input bg-background px-2 text-xs font-mono text-foreground focus:outline-none"
-            >
-              {availableDomains.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
             <Input
               value={bulkTokensInput}
               onChange={(e) => setBulkTokensInput(e.target.value)}
               placeholder="Or paste token / link here..."
-              className="text-xs font-mono h-8 w-full sm:w-48 bg-background/90"
+              className="text-xs font-mono h-8 w-full sm:w-56 bg-background/90"
             />
             <Button
               type="button"
@@ -6215,7 +5952,7 @@ function GoogleLinksTab() {
                 if (lines.length > 0) addTokensMut.mutate(lines);
               }}
             >
-              {addTokensMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : `Add to ${bulkTokenDomain}`}
+              {addTokensMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Add"}
             </Button>
           </div>
         </div>
@@ -6327,16 +6064,16 @@ function GoogleLinksTab() {
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
-              ⚡ <strong>1-Click Instant Assignment (0.05s):</strong> Automatically claims a pre-verified Google token (<code className="text-emerald-400 font-mono">share.google?q=...</code>) minted for <strong className="text-emerald-400 font-mono">{autoDomain}</strong> ({((poolQ.data as any)?.byDomain?.[autoDomain] ?? (autoDomain === "dovtv.com" ? poolQ.data?.available : 0) ?? 0)} available) with <strong>ZERO subdomains</strong> exposed.
+              ⚡ <strong>1-Click Instant Assignment (0.05s):</strong> Automatically claims a pre-verified Google token (<code className="text-emerald-400 font-mono">share.google?q=...</code>) from our VPS buffer pool ({poolQ.data?.available ?? 0} available) with <strong>ZERO subdomains</strong> exposed.
             </p>
 
-            {(((poolQ.data as any)?.byDomain?.[autoDomain] ?? (autoDomain === "dovtv.com" ? poolQ.data?.available : 0) ?? 0) === 0) && !googleTokenInput.trim() && (
+            {(poolQ.data?.available ?? 0) === 0 && !googleTokenInput.trim() && (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-300 flex items-start gap-2.5">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
                 <div className="space-y-1">
-                  <p className="font-bold text-amber-200">Token Slot Stock for "{autoDomain}" is empty (0 Available)</p>
+                  <p className="font-bold text-amber-200">Token Slot Stock is empty (0 Available)</p>
                   <p className="text-[11px] text-amber-300/90 leading-relaxed">
-                    To generate a clean token with zero subdomains for {autoDomain}, run <code className="font-mono text-amber-200 bg-amber-950/40 px-1 py-0.5 rounded">AdsPx_Token_Worker.bat</code> on your PC (Select Option 1 for {autoDomain}), or enter a custom token below.
+                    To generate a clean token with zero subdomains, run <code className="font-mono text-amber-200 bg-amber-950/40 px-1 py-0.5 rounded">AdsPx_Token_Worker.bat</code> on your PC to add slots to the pool, or enter a custom token in <strong>"Use custom token"</strong> below.
                   </p>
                 </div>
               </div>
@@ -6488,29 +6225,6 @@ function GoogleLinksTab() {
                 </div>
               </div>
             )}
-
-            {autoResult.destinationShortUrl && (
-              <div className="space-y-1 pt-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
-                  Google search.app Direct URL (Clean FDL • 0% Tokens):
-                </span>
-                <div className="flex items-center gap-2">
-                  <Input
-                    readOnly
-                    value={`https://search.app/fdl?link=${autoResult.destinationShortUrl}`}
-                    className="font-mono text-xs h-10 bg-background/80 text-blue-300 border-blue-500/30 select-all font-semibold"
-                  />
-                  <Button
-                    variant="outline"
-                    className="h-10 px-4 text-xs font-bold gap-2 shrink-0 border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
-                    onClick={() => copyToClipboard(`https://search.app/fdl?link=${autoResult.destinationShortUrl}`, "res-searchapp", "search.app Link")}
-                  >
-                    {copiedId === "res-searchapp" ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                    {copiedId === "res-searchapp" ? "Copied" : "Copy search.app"}
-                  </Button>
-                </div>
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -6621,23 +6335,12 @@ function GoogleLinksTab() {
               <tbody className="divide-y divide-border/60">
                 {filteredGoogleLinks.map((link: any) => {
                   const isHot = (link.clicks_count || 0) >= 50;
-                  const isSearchApp = link.google_url?.includes("search.app");
                   return (
                     <tr key={link.id} className="hover:bg-muted/30 transition-colors">
                       <td className="p-3.5">
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-2">
                             <span className="font-bold text-foreground text-xs">{link.title}</span>
-                            {/* Method Indicator Badge */}
-                            {isSearchApp ? (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-mono font-bold">
-                                <Sparkles className="h-2.5 w-2.5" /> search.app
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 text-[10px] font-mono font-bold">
-                                <Zap className="h-2.5 w-2.5" /> share.google
-                              </span>
-                            )}
                             {isHot && (
                               <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30 px-1.5 py-0.2 text-[10px] font-bold">
                                 <Flame className="h-3 w-3 fill-current" /> Hot
@@ -6645,15 +6348,13 @@ function GoogleLinksTab() {
                             )}
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className={`font-mono text-[11px] font-bold truncate max-w-[280px] select-all ${
-                              isSearchApp ? "text-emerald-400" : "text-indigo-300"
-                            }`}>
+                            <span className="font-mono text-[11px] text-emerald-400 font-bold truncate max-w-[260px] select-all">
                               {link.google_url}
                             </span>
                             <button
-                              onClick={() => copyToClipboard(link.google_url, `row-${link.id}`, isSearchApp ? "search.app Link" : "share.google Link")}
+                              onClick={() => copyToClipboard(link.google_url, `row-${link.id}`, "Google Link")}
                               className="text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted"
-                              title={`Copy ${isSearchApp ? "search.app" : "share.google"} URL`}
+                              title="Copy Link"
                             >
                               {copiedId === `row-${link.id}` ? (
                                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
