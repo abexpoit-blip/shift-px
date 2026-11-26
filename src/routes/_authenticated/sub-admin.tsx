@@ -84,7 +84,7 @@ export function SubAdminDashboardPage() {
 
   // Quick API Link Tester State
   const [testUrl, setTestUrl] = useState("");
-  const [testDomain, setTestDomain] = useState("adspx.com");
+  const [testDomain, setTestDomain] = useState("dovtv.com");
   const [testMode, setTestMode] = useState("search_app");
   const [testResult, setTestResult] = useState<any>(null);
   const [testLoading, setTestLoading] = useState(false);
@@ -357,14 +357,14 @@ export function SubAdminDashboardPage() {
 
       {/* Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="glass-panel p-1.5 rounded-2xl border border-white/40 bg-white/40 dark:bg-black/20 grid grid-cols-3 max-w-md">
-          <TabsTrigger value="users" className="rounded-xl font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-white/10 shadow-sm">
+        <TabsList className="glass-panel p-1.5 rounded-2xl border border-border/60 bg-muted/60 grid grid-cols-3 max-w-md h-auto">
+          <TabsTrigger value="users" className="rounded-xl py-2 font-semibold text-muted-foreground data-[state=active]:bg-indigo-600 data-[state=active]:text-white shadow-sm transition-all">
             <Users className="h-4 w-4 mr-2" /> Users
           </TabsTrigger>
-          <TabsTrigger value="coupons" className="rounded-xl font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-white/10 shadow-sm">
+          <TabsTrigger value="coupons" className="rounded-xl py-2 font-semibold text-muted-foreground data-[state=active]:bg-indigo-600 data-[state=active]:text-white shadow-sm transition-all">
             <Tag className="h-4 w-4 mr-2" /> Coupons
           </TabsTrigger>
-          <TabsTrigger value="api" className="rounded-xl font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-white/10 shadow-sm">
+          <TabsTrigger value="api" className="rounded-xl py-2 font-semibold text-muted-foreground data-[state=active]:bg-indigo-600 data-[state=active]:text-white shadow-sm transition-all">
             <Code className="h-4 w-4 mr-2" /> API & Tools
           </TabsTrigger>
         </TabsList>
@@ -655,10 +655,8 @@ export function SubAdminDashboardPage() {
                     onChange={(e) => setTestDomain(e.target.value)}
                     className="mt-1 w-full h-10 px-3 rounded-xl border border-input bg-background text-sm"
                   >
-                    <option value="adspx.com">adspx.com</option>
-                    <option value="dovtv.com">dovtv.com</option>
+                    <option value="dovtv.com">dovtv.com (Primary)</option>
                     <option value="blentrovus.com">blentrovus.com</option>
-                    <option value="adswapx.com">adswapx.com</option>
                   </select>
                 </div>
                 <div>
@@ -737,12 +735,12 @@ export function SubAdminDashboardPage() {
             </p>
             <div className="bg-slate-950 text-slate-100 rounded-2xl p-4 font-mono text-xs overflow-x-auto border border-slate-800">
               <pre className="text-slate-300">
-{`curl -X POST https://adspx.com/api/v1/shorten \\
+{`curl -X POST https://adswapx.com/api/v1/shorten \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: ${apiKeyData?.apiKey?.api_key || "YOUR_API_KEY"}" \\
   -d '{
     "url": "https://your-landing-offer.com",
-    "domain": "adspx.com",
+    "domain": "dovtv.com",
     "mode": "search_app"
   }'`}
               </pre>

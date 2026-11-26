@@ -39,6 +39,7 @@ import {
   Crown,
   Zap,
   Globe,
+  Code,
 } from "lucide-react";
 import { GoogleGIcon } from "@/components/GoogleGIcon";
 
@@ -108,6 +109,7 @@ function AppSidebar({
         { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
         { title: "Links", to: "/links", icon: LinkIcon },
         { title: "Google Shorts", to: "/google-shorts", icon: GoogleGIcon },
+        { title: "API & Tools", to: "/api-tools", icon: Code },
         { title: "Custom Domains", to: "/domains", icon: Globe },
         { title: "Statistics", to: "/statistics", icon: BarChart3 },
         { title: "Leaderboard", to: "/leaderboard", icon: Trophy },

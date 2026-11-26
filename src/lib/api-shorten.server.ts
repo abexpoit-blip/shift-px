@@ -13,7 +13,7 @@ export async function handleShortenGet() {
         },
         body: {
           url: "https://your-destination-url.com",
-          domain: "adspx.com (optional)",
+          domain: "dovtv.com (optional, active shortener domain)",
           mode: "search_app (optional, default search_app)",
           title: "Campaign Title (optional)",
         },
@@ -95,8 +95,66 @@ export async function handleShortenPost(request: Request) {
 
   const userId = keyRow.user_id;
 
-  // Update last_used_at on api_key non-blockingly
-  void (supabaseAdmin as any)
+  // Check user subscription / role / ban status
+  const [{ data: profile }, { data: roles }] = await Promise.all([
+    (supabaseAdmin as any)
+      .from("profiles")
+      .select("plan_slug, plan_expires_at, is_banned")
+      .eq("id", userId)
+      .maybeSingle(),
+    (supabaseAdmin as any)
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId),
+  ]);
+
+  if (profile?.is_banned) {
+    return new Response(
+      JSON.stringify({ success: false, error: "Account suspended." }),
+      { status: 403, headers: { "content-type": "application/json" } }
+    );
+  }
+
+  const isStaff = (roles || []).some((r: any) => r.role === "admin" || r.role === "sub_admin");
+  const rawPlan = String(profile?.plan_slug ?? "free").toLowerCase();
+  const isExpired = profile?.plan_expires_at && new Date(profile.plan_expires_at).getTime() < Date.now();
+  const effectivePlan = isExpired ? "free" : rawPlan;
+  const isPremium =
+    effectivePlan.includes("premium") ||
+    effectivePlan === "lifetime" ||
+    effectivePlan === "unlimited" ||
+    effectivePlan === "monthly" ||
+    effectivePlan === "yearly" ||
+    effectivePlan === "pro" ||
+    effectivePlan === "starter";
+
+  if (!isStaff && !isPremium) {
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: "API access requires an active Premium plan. Please upgrade your account.",
+      }),
+      { status: 403, headers: { "content-type": "application/json" } }
+    );
+  }
+
+  // Enforce daily link quota (respects Main Admin custom overrides)
+  const { getProfileQuota } = await import("@/lib/links.functions");
+  const quota = await getProfileQuota(supabaseAdmin, userId);
+  if (!isStaff) {
+    if (quota.dailyLimit !== null && quota.dailyLimit !== undefined && (quota.dailyUsed ?? 0) >= quota.dailyLimit) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: `Daily link creation limit reached (${quota.dailyUsed}/${quota.dailyLimit} today). Contact Main Admin to increase your limit.`,
+        }),
+        { status: 429, headers: { "content-type": "application/json" } }
+      );
+    }
+  }
+
+  // Update last_used_at on api_key
+  await (supabaseAdmin as any)
     .from("api_keys")
     .update({ last_used_at: new Date().toISOString() })
     .eq("id", keyRow.id);
@@ -125,14 +183,21 @@ export async function handleShortenPost(request: Request) {
     cleanOffer = "https://" + cleanOffer;
   }
 
-  // Determine domain
+  // Determine domain (exclude adspx.com and adswapx.com from shortener domains)
   let chosenDomain = (body.domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
-  if (!chosenDomain) {
+  if (!chosenDomain || chosenDomain === "adspx.com" || chosenDomain === "adswapx.com") {
     const reqHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-    if (reqHost && !reqHost.includes("localhost") && !reqHost.includes("127.0.0.1")) {
-      chosenDomain = reqHost.split(":")[0];
+    const hostClean = reqHost.split(":")[0].toLowerCase();
+    if (
+      hostClean &&
+      !hostClean.includes("localhost") &&
+      !hostClean.includes("127.0.0.1") &&
+      hostClean !== "adspx.com" &&
+      hostClean !== "adswapx.com"
+    ) {
+      chosenDomain = hostClean;
     } else {
-      chosenDomain = "adspx.com";
+      chosenDomain = "dovtv.com";
     }
   }
 

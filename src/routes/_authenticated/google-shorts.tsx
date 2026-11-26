@@ -86,10 +86,12 @@ function GoogleShortsPage() {
 
   const availableDomains = useMemo(() => {
     const fromDb = (domainsQ.data?.domains ?? [])
-      .filter((d: any) => d.is_active && d.domain !== "adswapx.com")
+      .filter((d: any) => d.is_active && d.domain !== "adswapx.com" && d.domain !== "adspx.com")
       .map((d: any) => d.domain);
     const combined = ["dovtv.com", ...fromDb];
-    return Array.from(new Set(combined.filter((d) => Boolean(d) && d !== "adswapx.com")));
+    return Array.from(
+      new Set(combined.filter((d) => Boolean(d) && d !== "adswapx.com" && d !== "adspx.com")),
+    );
   }, [domainsQ.data]);
 
   // Left form: Direct Link System (?link=)

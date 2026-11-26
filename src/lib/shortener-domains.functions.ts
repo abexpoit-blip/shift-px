@@ -74,7 +74,11 @@ export const listShortenerDomains = createServerFn({ method: "GET" })
         .order("is_primary", { ascending: false })
         .order("created_at", { ascending: false });
       if (error) throw new Error(error.message);
-      return { domains: data ?? [] };
+      return {
+        domains: (data ?? []).filter(
+          (d: any) => d.domain !== "adspx.com" && d.domain !== "adswapx.com",
+        ),
+      };
     }
 
     // Admins get full management fields

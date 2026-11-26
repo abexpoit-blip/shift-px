@@ -119,6 +119,34 @@ export function SubAdminsTab() {
         </div>
       </div>
 
+      {/* Sub-Admin Performance Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
+          <div className="text-xs font-medium text-muted-foreground">Total Sub-Admins</div>
+          <div className="text-2xl font-black mt-1 text-foreground font-mono">
+            {(subAdmins || []).length}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
+          <div className="text-xs font-medium text-muted-foreground">Assigned Members</div>
+          <div className="text-2xl font-black mt-1 text-indigo-500 font-mono">
+            {(subAdmins || []).reduce((s: number, sa: any) => s + (sa.assignedUsersCount || 0), 0).toLocaleString()}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
+          <div className="text-xs font-medium text-muted-foreground">Upgraded Members (Premium)</div>
+          <div className="text-2xl font-black mt-1 text-emerald-500 font-mono">
+            {(subAdmins || []).reduce((s: number, sa: any) => s + (sa.upgradedMembersCount || 0), 0).toLocaleString()}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
+          <div className="text-xs font-medium text-muted-foreground">Coupons Created / Used</div>
+          <div className="text-2xl font-black mt-1 text-purple-500 font-mono">
+            {(subAdmins || []).reduce((s: number, sa: any) => s + (sa.couponsCreatedCount || 0), 0)} / {(subAdmins || []).reduce((s: number, sa: any) => s + (sa.couponsRedeemedCount || 0), 0)}
+          </div>
+        </div>
+      </div>
+
       {/* Sub-Admins Table */}
       <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between gap-4">
@@ -150,9 +178,10 @@ export function SubAdminsTab() {
               <thead>
                 <tr className="border-b border-border/50 uppercase text-[10px] font-bold text-muted-foreground">
                   <th className="py-2.5 px-3">Sub-Admin</th>
-                  <th className="py-2.5 px-3">Assigned Users</th>
+                  <th className="py-2.5 px-3">Members (Total / Upgraded)</th>
+                  <th className="py-2.5 px-3">Coupons (Created / Used)</th>
+                  <th className="py-2.5 px-3">Member Clicks</th>
                   <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Joined</th>
                   <th className="py-2.5 px-3">Last Login</th>
                   <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
@@ -165,9 +194,21 @@ export function SubAdminsTab() {
                       {sa.fullName && <div className="text-muted-foreground text-[11px]">{sa.fullName}</div>}
                     </td>
                     <td className="py-3 px-3">
-                      <span className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-lg border border-indigo-500/20">
-                        <Users className="h-3 w-3" /> {sa.assignedUsersCount} users
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-lg border border-indigo-500/20">
+                          <Users className="h-3 w-3" /> {sa.assignedUsersCount} total
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">
+                          {sa.upgradedMembersCount || 0} upgraded
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-3 font-mono">
+                      <span className="font-bold text-purple-500">{sa.couponsCreatedCount || 0}</span> created ·{" "}
+                      <span className="font-bold text-amber-500">{sa.couponsRedeemedCount || 0}</span> used
+                    </td>
+                    <td className="py-3 px-3 font-mono font-bold text-foreground">
+                      {(sa.assignedTotalClicks || 0).toLocaleString()}
                     </td>
                     <td className="py-3 px-3">
                       <span
@@ -179,9 +220,6 @@ export function SubAdminsTab() {
                       >
                         {sa.isBanned ? "Banned" : "Active"}
                       </span>
-                    </td>
-                    <td className="py-3 px-3 text-muted-foreground">
-                      {new Date(sa.createdAt).toLocaleDateString()}
                     </td>
                     <td className="py-3 px-3 text-muted-foreground">
                       {sa.lastLoginAt ? new Date(sa.lastLoginAt).toLocaleDateString() : "Never"}

@@ -231,7 +231,7 @@ function LinksPage() {
 
   const allAvailableDomains = useMemo(() => {
     const sys = (shortenerDomainsQ.data?.domains ?? [])
-      .filter((d: any) => d.is_active && d.domain !== "adswapx.com")
+      .filter((d: any) => d.is_active && d.domain !== "adswapx.com" && d.domain !== "adspx.com")
       .map((d: any) => d.domain);
     const custom = (verifiedCustomDomains ?? []).map((d: any) => d.domain);
     const combined = ["dovtv.com", ...sys, ...custom];

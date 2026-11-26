@@ -221,12 +221,19 @@ export const subAdminUpgradeUser = createServerFn({ method: "POST" })
       expiryDate = exp.toISOString();
     }
 
+    const tierLinkLimit =
+      data.planSlug === "unlimited" ? 1000000 :
+      data.planSlug === "premium_12m" ? 100 :
+      data.planSlug === "premium_6m" ? 50 :
+      data.planSlug === "premium_1m" ? 10 :
+      isFree ? 5 : 10;
+
     const updatePayload: any = {
       plan_slug: data.planSlug,
       plan_started_at: isFree ? null : now.toISOString(),
       plan_expires_at: expiryDate,
       premium_until: expiryDate,
-      link_limit: isFree ? 50 : 1000000,
+      link_limit: tierLinkLimit,
       click_quota: isFree ? 10000 : null,
       can_withdraw: !isFree,
     };
@@ -482,16 +489,60 @@ export const adminListSubAdmins = createServerFn({ method: "POST" })
       .select("id, email, full_name, is_banned, created_at, last_login_at")
       .in("id", subAdminIds);
 
-    // Count assigned users for each sub-admin
+    // Count assigned users, upgraded members, and clicks for each sub-admin
     const { data: assignedUsers } = await (supabaseAdmin as any)
       .from("profiles")
-      .select("id, assigned_admin_id")
+      .select("id, assigned_admin_id, plan_slug")
       .in("assigned_admin_id", subAdminIds);
 
     const assignedCountMap: Record<string, number> = {};
+    const upgradedCountMap: Record<string, number> = {};
+    const userToSubAdmin: Record<string, string> = {};
+    const allAssignedUserIds: string[] = [];
+
     for (const u of assignedUsers || []) {
       if (u.assigned_admin_id) {
         assignedCountMap[u.assigned_admin_id] = (assignedCountMap[u.assigned_admin_id] || 0) + 1;
+        if (u.plan_slug && u.plan_slug !== "free") {
+          upgradedCountMap[u.assigned_admin_id] = (upgradedCountMap[u.assigned_admin_id] || 0) + 1;
+        }
+        userToSubAdmin[u.id] = u.assigned_admin_id;
+        allAssignedUserIds.push(u.id);
+      }
+    }
+
+    // Fetch coupons created by sub-admins
+    const { data: couponRows } = await (supabaseAdmin as any)
+      .from("broadcasts")
+      .select("created_by, body")
+      .in("created_by", subAdminIds)
+      .like("title", "PROMO:%");
+
+    const couponsCreatedMap: Record<string, number> = {};
+    const couponsRedeemedMap: Record<string, number> = {};
+    for (const c of couponRows || []) {
+      if (c.created_by) {
+        couponsCreatedMap[c.created_by] = (couponsCreatedMap[c.created_by] || 0) + 1;
+        try {
+          const parsed = typeof c.body === "string" && c.body.startsWith("{") ? JSON.parse(c.body) : {};
+          couponsRedeemedMap[c.created_by] = (couponsRedeemedMap[c.created_by] || 0) + (Number(parsed.times_used) || 0);
+        } catch {}
+      }
+    }
+
+    // Fetch total clicks from assigned users' links
+    const clicksMap: Record<string, number> = {};
+    if (allAssignedUserIds.length > 0) {
+      const { data: linkRows } = await (supabaseAdmin as any)
+        .from("links")
+        .select("user_id, clicks_count, human_clicks_count")
+        .in("user_id", allAssignedUserIds);
+
+      for (const l of linkRows || []) {
+        const saId = userToSubAdmin[l.user_id];
+        if (saId) {
+          clicksMap[saId] = (clicksMap[saId] || 0) + (Number(l.human_clicks_count ?? l.clicks_count) || 0);
+        }
       }
     }
 
@@ -501,6 +552,10 @@ export const adminListSubAdmins = createServerFn({ method: "POST" })
       fullName: p.full_name || "",
       isBanned: Boolean(p.is_banned),
       assignedUsersCount: assignedCountMap[p.id] || 0,
+      upgradedMembersCount: upgradedCountMap[p.id] || 0,
+      couponsCreatedCount: couponsCreatedMap[p.id] || 0,
+      couponsRedeemedCount: couponsRedeemedMap[p.id] || 0,
+      assignedTotalClicks: clicksMap[p.id] || 0,
       createdAt: p.created_at,
       lastLoginAt: p.last_login_at,
     }));
@@ -581,7 +636,7 @@ export const adminGetApiUsageOverview = createServerFn({ method: "POST" })
     const todayStart = new Date();
     todayStart.setUTCHours(0, 0, 0, 0);
 
-    const [totalCallsRes, todayCallsRes, activeKeysRes, recentLogsRes] = await Promise.all([
+    const [totalCallsRes, todayCallsRes, activeKeysDataRes, recentLogsRes, allLogsAggRes] = await Promise.all([
       (supabaseAdmin as any)
         .from("api_request_logs")
         .select("*", { count: "exact", head: true }),
@@ -591,33 +646,93 @@ export const adminGetApiUsageOverview = createServerFn({ method: "POST" })
         .gte("created_at", todayStart.toISOString()),
       (supabaseAdmin as any)
         .from("api_keys")
-        .select("*", { count: "exact", head: true })
+        .select("id, user_id, key_name, last_used_at, created_at")
         .eq("is_active", true),
       (supabaseAdmin as any)
         .from("api_request_logs")
         .select("id, user_id, endpoint, method, status_code, ip_address, request_payload, response_payload, created_at")
         .order("created_at", { ascending: false })
         .limit(100),
+      (supabaseAdmin as any)
+        .from("api_request_logs")
+        .select("user_id, status_code, created_at")
+        .not("user_id", "is", null)
+        .limit(5000),
     ]);
 
+    const activeKeysList = activeKeysDataRes.data || [];
     const logs = recentLogsRes.data || [];
-    const userIds = [...new Set(logs.map((l: any) => l.user_id).filter(Boolean))];
+    const aggLogs = allLogsAggRes.data || [];
 
-    const userEmailMap: Record<string, string> = {};
-    if (userIds.length > 0) {
-      const { data: users } = await (supabaseAdmin as any)
-        .from("profiles")
-        .select("id, email")
-        .in("id", userIds);
+    const allUserIds = Array.from(
+      new Set([
+        ...logs.map((l: any) => l.user_id).filter(Boolean),
+        ...activeKeysList.map((k: any) => k.user_id).filter(Boolean),
+        ...aggLogs.map((l: any) => l.user_id).filter(Boolean),
+      ])
+    ) as string[];
+
+    const userProfileMap: Record<string, { email: string; planSlug: string }> = {};
+    const userRoleMap: Record<string, string> = {};
+
+    if (allUserIds.length > 0) {
+      const [{ data: users }, { data: roles }] = await Promise.all([
+        (supabaseAdmin as any)
+          .from("profiles")
+          .select("id, email, plan_slug")
+          .in("id", allUserIds),
+        (supabaseAdmin as any)
+          .from("user_roles")
+          .select("user_id, role")
+          .in("user_id", allUserIds),
+      ]);
       for (const u of users || []) {
-        userEmailMap[u.id] = u.email;
+        userProfileMap[u.id] = { email: u.email, planSlug: u.plan_slug || "free" };
+      }
+      for (const r of roles || []) {
+        if (r.role === "admin") userRoleMap[r.user_id] = "admin";
+        else if (r.role === "sub_admin" && userRoleMap[r.user_id] !== "admin") userRoleMap[r.user_id] = "sub_admin";
+        else if (!userRoleMap[r.user_id]) userRoleMap[r.user_id] = r.role;
       }
     }
+
+    const perUserStats: Record<string, { totalRequests: number; todayRequests: number; linksCreated: number; lastUsedAt: string | null }> = {};
+    const todayIso = todayStart.toISOString();
+
+    for (const k of activeKeysList) {
+      if (!perUserStats[k.user_id]) {
+        perUserStats[k.user_id] = { totalRequests: 0, todayRequests: 0, linksCreated: 0, lastUsedAt: k.last_used_at || k.created_at };
+      }
+    }
+
+    for (const l of aggLogs) {
+      const uid = l.user_id;
+      if (!uid) continue;
+      if (!perUserStats[uid]) {
+        perUserStats[uid] = { totalRequests: 0, todayRequests: 0, linksCreated: 0, lastUsedAt: l.created_at };
+      }
+      perUserStats[uid].totalRequests += 1;
+      if (l.created_at >= todayIso) perUserStats[uid].todayRequests += 1;
+      if (l.status_code === 200) perUserStats[uid].linksCreated += 1;
+      if (!perUserStats[uid].lastUsedAt || l.created_at > perUserStats[uid].lastUsedAt!) {
+        perUserStats[uid].lastUsedAt = l.created_at;
+      }
+    }
+
+    const apiUsersBreakdown = Object.entries(perUserStats)
+      .map(([uid, st]) => ({
+        userId: uid,
+        email: userProfileMap[uid]?.email || "Unknown User",
+        planSlug: userProfileMap[uid]?.planSlug || "free",
+        role: userRoleMap[uid] || "user",
+        ...st,
+      }))
+      .sort((a, b) => b.totalRequests - a.totalRequests);
 
     const formattedLogs = logs.map((l: any) => ({
       id: l.id,
       userId: l.user_id,
-      userEmail: userEmailMap[l.user_id] || "Unknown User",
+      userEmail: userProfileMap[l.user_id]?.email || "Unknown User",
       endpoint: l.endpoint,
       method: l.method,
       statusCode: l.status_code,
@@ -630,7 +745,9 @@ export const adminGetApiUsageOverview = createServerFn({ method: "POST" })
     return {
       totalCalls: totalCallsRes.count ?? 0,
       todayCalls: todayCallsRes.count ?? 0,
-      activeKeys: activeKeysRes.count ?? 0,
+      activeKeys: activeKeysList.length,
+      totalApiUsers: apiUsersBreakdown.length,
+      apiUsersBreakdown,
       recentLogs: formattedLogs,
     };
   });
