@@ -37,6 +37,7 @@ function ApiToolsPage() {
 
   const [testUrl, setTestUrl] = useState("");
   const [testDomain, setTestDomain] = useState("dovtv.com");
+  const [testMode, setTestMode] = useState<"search_app" | "share_google">("search_app");
   const [testTitle, setTestTitle] = useState("");
   const [testLoading, setTestLoading] = useState(false);
   const [testResult, setTestResult] = useState<any>(null);
@@ -95,7 +96,7 @@ function ApiToolsPage() {
         body: JSON.stringify({
           url: testUrl.trim(),
           domain: testDomain,
-          mode: "search_app",
+          mode: testMode,
           title: testTitle.trim() || undefined,
         }),
       });
@@ -237,7 +238,7 @@ function ApiToolsPage() {
               <Zap className="h-5 w-5 text-emerald-500" /> Quick API Shortener Tester
             </h2>
             <form onSubmit={handleTestApi} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div className="md:col-span-5 space-y-1.5">
+              <div className="md:col-span-4 space-y-1.5">
                 <Label className="text-xs font-semibold">Destination / Offer URL *</Label>
                 <Input
                   type="url"
@@ -262,14 +263,16 @@ function ApiToolsPage() {
                   ))}
                 </select>
               </div>
-              <div className="md:col-span-2 space-y-1.5">
-                <Label className="text-xs font-semibold">Title (Optional)</Label>
-                <Input
-                  value={testTitle}
-                  onChange={(e) => setTestTitle(e.target.value)}
-                  placeholder="Campaign #1"
-                  className="h-10 rounded-xl text-xs"
-                />
+              <div className="md:col-span-3 space-y-1.5">
+                <Label className="text-xs font-semibold">Google Wrapper Mode</Label>
+                <select
+                  value={testMode}
+                  onChange={(e) => setTestMode(e.target.value as "search_app" | "share_google")}
+                  className="w-full h-10 px-3 rounded-xl border border-input bg-background text-xs font-mono"
+                >
+                  <option value="search_app">search.app (0 Tokens, Daily Limit)</option>
+                  <option value="share_google">share.google (Token Pool)</option>
+                </select>
               </div>
               <div className="md:col-span-2">
                 <Button
@@ -286,15 +289,19 @@ function ApiToolsPage() {
             {testResult && (
               <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 space-y-2.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4" /> API Shortlink Created Successfully!
+                  <CheckCircle2 className="h-4 w-4" /> API Shortlink Created Successfully! ({testResult.mode === "share_google" ? "share.google Token" : "search.app Direct"})
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-background/80 border border-border flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="block text-[10px] uppercase font-bold text-muted-foreground">search.app URL</span>
-                      <span className="font-mono font-bold text-emerald-400 truncate block">{testResult.search_app_url}</span>
+                      <span className="block text-[10px] uppercase font-bold text-muted-foreground">
+                        {testResult.mode === "share_google" ? "share.google URL" : "search.app URL"}
+                      </span>
+                      <span className="font-mono font-bold text-emerald-400 truncate block">
+                        {testResult.share_google_url || testResult.google_url || testResult.search_app_url}
+                      </span>
                     </div>
-                    <Button size="sm" variant="ghost" onClick={() => copyToClipboard(testResult.search_app_url, "search.app URL")}>
+                    <Button size="sm" variant="ghost" onClick={() => copyToClipboard(testResult.share_google_url || testResult.google_url || testResult.search_app_url, "Google URL")}>
                       <Copy className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -343,7 +350,7 @@ function ApiToolsPage() {
   -d '{
     "url": "https://your-offer-link.com",
     "domain": "${testDomain}",
-    "mode": "search_app",
+    "mode": "${testMode}",
     "title": "My Campaign"
   }'`}</pre>
               )}
@@ -356,7 +363,7 @@ res = requests.post(
     json={
         "url": "https://your-offer-link.com",
         "domain": "${testDomain}",
-        "mode": "search_app",
+        "mode": "${testMode}",
         "title": "My Campaign"
     }
 )
@@ -372,7 +379,7 @@ print(res.json())`}</pre>
   body: JSON.stringify({
     url: "https://your-offer-link.com",
     domain: "${testDomain}",
-    mode: "search_app",
+    mode: "${testMode}",
     title: "My Campaign"
   })
 });
@@ -406,7 +413,7 @@ console.log(data);`}</pre>
                   <tbody className="divide-y divide-border/30">
                     {data.logs.map((log: any) => {
                       const code = log.response_payload?.data?.short_code || "-";
-                      const searchApp = log.response_payload?.data?.search_app_url || "";
+                      const searchApp = log.response_payload?.data?.share_google_url || log.response_payload?.data?.google_url || log.response_payload?.data?.search_app_url || "";
                       const dest = log.request_payload?.url || "-";
                       return (
                         <tr key={log.id} className="hover:bg-muted/30">

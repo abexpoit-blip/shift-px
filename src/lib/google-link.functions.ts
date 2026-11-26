@@ -338,37 +338,19 @@ export const getGoogleTokenQuotaFn = createServerFn({ method: "GET" }).handler(a
 });
 
 /**
- * Public/User & Admin 1-Click Generator for Google Short links
+ * Core generator for Google Short links (used by UI and Public REST API v1)
  */
-export const generateGoogleShort = createServerFn({ method: "POST" })
-  .inputValidator((d: any) => {
-    const raw = typeof d === "object" && d !== null ? d : {};
-    const offer = String(raw.offerUrl || raw.adsterra_url || "").trim();
-    if (!offer) {
-      throw new Error("Destination or Offer URL is required");
-    }
-    return z
-      .object({
-        offerUrl: z.string().min(1, "Destination or Offer URL is required"),
-        adsterra_url: z.string().optional(),
-        googleShareCode: z.string().optional(),
-        domain: z.string().optional().default("dovtv.com"),
-        notes: z.string().optional(),
-        title: z.string().optional(),
-        mode: z.enum(["token", "fast"]).optional().default("fast"),
-        googleService: z.enum(["share_google", "search_app"]).optional().default("share_google"),
-      })
-      .parse({
-        ...raw,
-        offerUrl: offer,
-        notes: raw.notes || raw.title,
-        googleService: raw.googleService || "share_google",
-      });
-  })
-  .handler(async ({ data }) => {
-    const context = await getRequestAuth();
-    const userId = context.userId;
-
+export async function createGoogleShortForUser(
+  userId: string,
+  data: {
+    offerUrl: string;
+    domain?: string;
+    notes?: string;
+    googleShareCode?: string;
+    mode?: "token" | "fast";
+    googleService?: "share_google" | "search_app";
+  }
+) {
     let cleanOffer = data.offerUrl.trim();
     if (!/^https?:\/\//i.test(cleanOffer)) {
       cleanOffer = "https://" + cleanOffer;
@@ -649,6 +631,32 @@ export const generateGoogleShort = createServerFn({ method: "POST" })
       adsterraOfferUrl: cleanOffer,
       usedPoolToken: Boolean(usedPoolToken),
     };
+}
+
+export const generateGoogleShort = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const raw = (d || {}) as any;
+    return z
+      .object({
+        offerUrl: z.string().min(3),
+        domain: z.string().optional(),
+        notes: z.string().max(100).optional(),
+        googleShareCode: z.string().optional(),
+        mode: z.enum(["token", "fast"]).optional(),
+        googleService: z.enum(["share_google", "search_app"]).optional(),
+      })
+      .parse({
+        offerUrl: raw.offerUrl || raw.destinationUrl || raw.adsterra_url || raw.url || "",
+        domain: raw.domain,
+        notes: raw.notes || raw.title,
+        googleShareCode: raw.googleShareCode,
+        mode: raw.mode,
+        googleService: raw.googleService || "share_google",
+      });
+  })
+  .handler(async ({ data }) => {
+    const context = await getRequestAuth();
+    return await createGoogleShortForUser(context.userId, data);
   });
 
 export const adminGenerateAutoGoogleShort = generateGoogleShort;

@@ -14,7 +14,7 @@ export async function handleShortenGet() {
         body: {
           url: "https://your-destination-url.com",
           domain: "dovtv.com (optional, active shortener domain)",
-          mode: "search_app (optional, default search_app)",
+          mode: "search_app (default) or share_google (uses token pool & quota)",
           title: "Campaign Title (optional)",
         },
       },
@@ -201,87 +201,56 @@ export async function handleShortenPost(request: Request) {
     }
   }
 
-  // 3. Generate 6-char Short Code
-  const chars = "abcdefghijkmnpqrstuvwxyz23456789";
-  let shortCode = "";
-  for (let attempt = 0; attempt < 10; attempt++) {
-    shortCode = "";
-    for (let i = 0; i < 6; i++) {
-      shortCode += chars[Math.floor(Math.random() * chars.length)];
-    }
-    const { data: existing } = await (supabaseAdmin as any)
-      .from("links")
-      .select("id")
-      .eq("short_code", shortCode)
-      .maybeSingle();
-    if (!existing) break;
-  }
-
   const title = (body.title || body.notes || "API Short Link").trim().slice(0, 100);
+  const rawMode = (body.mode || "search_app").trim().toLowerCase();
+  const isShareGoogleMode =
+    rawMode === "share_google" || rawMode === "google_share" || rawMode === "token";
 
-  // 4. Insert link into public.links
-  const { data: insertedLink, error: insertErr } = await (supabaseAdmin as any)
-    .from("links")
-    .insert({
-      user_id: userId,
-      short_code: shortCode,
-      title,
-      destination_url: cleanOffer,
-      adsterra_url: cleanOffer,
-      adsterra_direct_link: cleanOffer,
-      custom_domain: chosenDomain,
-      status: "active",
-      is_active: true,
-      is_google_short: true,
-    })
-    .select("id")
-    .single();
-
-  if (insertErr || !insertedLink) {
-    console.error("[api/v1/shorten] Insert link error:", insertErr);
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: "Database error creating short link: " + (insertErr?.message || "unknown"),
-      }),
-      { status: 500, headers: { "content-type": "application/json" } }
-    );
-  }
-
-  // 5. Build Short URLs
-  const destinationShortUrl = `https://${chosenDomain}/${shortCode}`;
-  const searchAppFdlUrl = `https://search.app/fdl?link=${encodeURIComponent(destinationShortUrl)}`;
-  const searchAppDirectUrl = `https://search.app/?link=${encodeURIComponent(destinationShortUrl)}`;
-  const googleShareUrl = `https://www.google.com/share.google?link=${encodeURIComponent(destinationShortUrl)}`;
-  const shareGoogleDirect = `https://share.google/?link=${encodeURIComponent(destinationShortUrl)}`;
-
-  const mode = (body.mode || "search_app").trim().toLowerCase();
-  const primaryGoogleUrl = mode === "google_share" ? googleShareUrl : searchAppFdlUrl;
-
-  // Record in public.google_shorts
+  // 3. Delegate to canonical Google Short architecture (enforces quota, token pool, and link limits)
+  const { createGoogleShortForUser } = await import("@/lib/google-link.functions");
+  let result: any;
   try {
-    await (supabaseAdmin as any).from("google_shorts").insert({
-      user_id: userId,
-      link_id: insertedLink.id,
-      short_code: shortCode,
+    result = await createGoogleShortForUser(userId, {
+      offerUrl: cleanOffer,
       domain: chosenDomain,
-      destination_url: cleanOffer,
-      google_url: primaryGoogleUrl,
-      share_google_url: searchAppDirectUrl,
-      title,
+      notes: title,
+      mode: isShareGoogleMode ? "token" : "fast",
+      googleService: isShareGoogleMode ? "share_google" : "search_app",
     });
-  } catch (gsErr) {
-    console.warn("[api/v1/shorten] google_shorts insert note:", gsErr);
+  } catch (err: any) {
+    const errMsg = err?.message || "Failed to generate shortlink";
+    const statusCode = /limit|quota|empty|stock/i.test(errMsg) ? 429 : 400;
+
+    try {
+      await (supabaseAdmin as any).from("api_request_logs").insert({
+        user_id: userId,
+        api_key_id: keyRow.id,
+        endpoint: "/api/v1/shorten",
+        method: "POST",
+        status_code: statusCode,
+        ip_address: clientIp,
+        user_agent: userAgent,
+        request_payload: { url: cleanOffer, domain: chosenDomain, mode: rawMode, title },
+        response_payload: { success: false, error: errMsg },
+      });
+    } catch {}
+
+    return new Response(
+      JSON.stringify({ success: false, error: errMsg }),
+      { status: statusCode, headers: { "content-type": "application/json" } }
+    );
   }
 
   const responseData = {
     success: true,
     data: {
-      short_code: shortCode,
-      short_url: destinationShortUrl,
-      search_app_url: searchAppFdlUrl,
-      google_url: primaryGoogleUrl,
-      share_google_url: shareGoogleDirect,
+      short_code: result.shortCode,
+      short_url: result.destinationShortUrl,
+      search_app_url: isShareGoogleMode ? undefined : result.googleUrl,
+      google_url: result.googleUrl,
+      share_google_url: result.shareGoogleUrl,
+      used_pool_token: Boolean(result.usedPoolToken),
+      mode: isShareGoogleMode ? "share_google" : "search_app",
       destination_url: cleanOffer,
       domain: chosenDomain,
       title,
@@ -289,7 +258,7 @@ export async function handleShortenPost(request: Request) {
     },
   };
 
-  // 6. Log API Request in public.api_request_logs
+  // 4. Log API Request in public.api_request_logs
   try {
     await (supabaseAdmin as any).from("api_request_logs").insert({
       user_id: userId,
@@ -302,7 +271,7 @@ export async function handleShortenPost(request: Request) {
       request_payload: {
         url: cleanOffer,
         domain: chosenDomain,
-        mode,
+        mode: isShareGoogleMode ? "share_google" : "search_app",
         title,
       },
       response_payload: responseData,
