@@ -445,24 +445,24 @@ export function SubAdminDashboardPage() {
 
       {/* Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="p-1.5 rounded-2xl border border-white/20 bg-black/40 backdrop-blur-xl grid grid-cols-3 max-w-md h-auto gap-1 shadow-lg">
+        <TabsList className="p-1 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-100/90 dark:bg-black/40 backdrop-blur-xl grid grid-cols-3 max-w-md h-auto gap-1 shadow-sm">
           <TabsTrigger
             value="users"
-            className="rounded-xl py-2.5 px-3 font-bold text-slate-700 dark:text-slate-300 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-purple-600 data-[state=active]:!text-white data-[state=active]:shadow-lg transition-all flex items-center justify-center gap-2 text-xs"
+            className="rounded-xl py-2.5 px-3 font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white data-[state=active]:!bg-indigo-600 data-[state=active]:!text-white data-[state=active]:shadow-md transition-all flex items-center justify-center gap-2 text-xs"
           >
             <Users className="h-4 w-4 shrink-0" />
             <span>Users</span>
           </TabsTrigger>
           <TabsTrigger
             value="coupons"
-            className="rounded-xl py-2.5 px-3 font-bold text-slate-700 dark:text-slate-300 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-purple-600 data-[state=active]:!text-white data-[state=active]:shadow-lg transition-all flex items-center justify-center gap-2 text-xs"
+            className="rounded-xl py-2.5 px-3 font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white data-[state=active]:!bg-indigo-600 data-[state=active]:!text-white data-[state=active]:shadow-md transition-all flex items-center justify-center gap-2 text-xs"
           >
             <Tag className="h-4 w-4 shrink-0" />
             <span>Coupons</span>
           </TabsTrigger>
           <TabsTrigger
             value="api"
-            className="rounded-xl py-2.5 px-3 font-bold text-slate-700 dark:text-slate-300 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-purple-600 data-[state=active]:!text-white data-[state=active]:shadow-lg transition-all flex items-center justify-center gap-2 text-xs"
+            className="rounded-xl py-2.5 px-3 font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white data-[state=active]:!bg-indigo-600 data-[state=active]:!text-white data-[state=active]:shadow-md transition-all flex items-center justify-center gap-2 text-xs"
           >
             <Code className="h-4 w-4 shrink-0" />
             <span>API & Tools</span>

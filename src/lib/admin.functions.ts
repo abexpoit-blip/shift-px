@@ -83,9 +83,44 @@ export const adminStats = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<AdminStatsResult> => {
     await assertAdmin(context.userId);
 
-    const cacheKey = "admin:stats:cache";
+    const cacheKey = "admin:stats:cache:v3";
     const cached = await redisGet<AdminStatsResult>(cacheKey);
     if (cached) return cached;
+
+    // Fast platform stats RPC (<1.5s execution, covers all 2,416+ links and lifetime data)
+    try {
+      const { data: statsRow, error: statsErr } = await (supabaseAdmin as any).rpc(
+        "admin_get_platform_stats"
+      );
+
+      if (statsRow && !statsErr) {
+        const s = statsRow as any;
+        const result: AdminStatsResult = {
+          users: Number(s.users || 0),
+          links: Number(s.links || 0),
+          active_links: Number(s.active_links || 0),
+          clicks: Number(s.clicks || 0),
+          pending: Number(s.pending || 0),
+          ours: Number(s.ours || 0),
+          offer: Number(s.offer || 0),
+          bots: Number(s.bots || 0),
+          today_total: Number(s.today_total || 0),
+          today_ours: Number(s.today_ours || 0),
+          banned_users: Number(s.banned_users || 0),
+          mrr_30d: Number(s.mrr_30d || 0),
+          total_revenue: Number(s.total_revenue || 0),
+          premium_users: Number(s.premium_users || 0),
+          premium_1m_count: Number(s.premium_1m_count || 0),
+          premium_6m_count: Number(s.premium_6m_count || 0),
+          premium_12m_count: Number(s.premium_12m_count || 0),
+        };
+        void redisSet(cacheKey, result, 15_000);
+        return result;
+      }
+      if (statsErr) console.warn("[adminStats] admin_get_platform_stats failed, using fallback:", statsErr.message);
+    } catch (e: any) {
+      console.warn("[adminStats] admin_get_platform_stats exception, using fallback:", e.message);
+    }
 
     // Use UTC midnight for Today stats to be accurate
     const now = new Date();
@@ -313,7 +348,8 @@ export const adminTopUsers = createServerFn({ method: "GET" })
     const [{ data: links }, { data: dailyStats }] = await Promise.all([
       supabaseAdmin
         .from("links")
-        .select("user_id, clicks_count, bot_clicks_count, ours_clicks_count, human_clicks_count"),
+        .select("user_id, clicks_count, lifetime_clicks, bot_clicks_count, lifetime_bot_clicks, ours_clicks_count, human_clicks_count")
+        .limit(10000),
       supabaseAdmin.rpc("admin_users_daily_traffic" as never),
     ]);
 
@@ -331,9 +367,11 @@ export const adminTopUsers = createServerFn({ method: "GET" })
     (links ?? []).forEach((l: any) => {
       if (!l.user_id) return;
       const t = (totals[l.user_id] ||= { humans: 0, bots: 0, ours: 0 });
-      t.humans += Math.max(Number(l.clicks_count) || 0, Number((l as any).human_clicks_count) || 0);
-      t.bots += l.bot_clicks_count ?? 0;
-      t.ours += l.ours_clicks_count ?? 0;
+      const human = (Number((l as any).lifetime_clicks) || 0) + (Number(l.clicks_count) || 0);
+      const bots = (Number((l as any).lifetime_bot_clicks) || 0) + (Number(l.bot_clicks_count) || 0);
+      t.humans += human;
+      t.bots += bots;
+      t.ours += Number(l.ours_clicks_count) || 0;
     });
 
     const userIdsWithTraffic = Array.from(new Set([...Object.keys(totals), ...Object.keys(dailyMap)]));
@@ -997,9 +1035,9 @@ export const adminListLinks = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
     const [profilesRes, linksRes, gsRes] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id, email"),
-      supabaseAdmin.from("links").select("*").order("created_at", { ascending: false }).limit(1000),
-      (supabaseAdmin as any).from("google_shorts").select("link_id, short_code, google_url, share_google_url, domain").limit(2000),
+      supabaseAdmin.from("profiles").select("id, email").limit(5000),
+      supabaseAdmin.from("links").select("*").order("created_at", { ascending: false }).limit(5000),
+      (supabaseAdmin as any).from("google_shorts").select("link_id, short_code, google_url, share_google_url, domain").limit(5000),
     ]);
 
     const emailMap = Object.fromEntries((profilesRes.data ?? []).map((p: any) => [p.id, p.email]));
@@ -1011,8 +1049,15 @@ export const adminListLinks = createServerFn({ method: "GET" })
 
     return (linksRes.data ?? []).map((l: any) => {
       const gs = gsMap[l.id] || gsMap[l.short_code];
+      const lifetime = Number(l.lifetime_clicks || 0);
+      const active = Number(l.clicks_count || 0);
+      const lifetimeBot = Number(l.lifetime_bot_clicks || 0);
+      const activeBot = Number(l.bot_clicks_count || 0);
       return {
         ...l,
+        clicks_count: lifetime + active,
+        bot_clicks_count: lifetimeBot + activeBot,
+        weekly_clicks_count: active,
         owner_email: emailMap[l.user_id] ?? "unknown",
         google_url: gs?.google_url || null,
         share_google_url: gs?.share_google_url || null,

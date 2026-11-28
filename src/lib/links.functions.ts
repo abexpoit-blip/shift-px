@@ -26,13 +26,24 @@ type LinkRow = {
 export type DashboardLink = ReturnType<typeof normalizeLink>;
 
 function normalizeLink(row: LinkRow) {
-  const clicks = Math.max(
+  const lifetime = Number((row as any).lifetime_clicks ?? 0);
+  const weekly = Math.max(
     Number(row.clicks_count ?? 0),
     Number((row as any).human_clicks_count ?? 0),
   );
+  const totalClicks = lifetime + weekly;
+
+  const lifetimeBots = Number((row as any).lifetime_bot_clicks ?? 0);
+  const weeklyBots = Number(row.bot_clicks_count ?? 0);
+  const totalBots = lifetimeBots + weeklyBots;
+
   return {
     ...row,
-    clicks_count: clicks,
+    clicks_count: totalClicks,
+    weekly_clicks_count: weekly,
+    lifetime_clicks: lifetime,
+    bot_clicks_count: totalBots,
+    weekly_bot_clicks_count: weeklyBots,
     custom_domain: (row as any).custom_domain ?? null,
     adsterra_url: row.adsterra_url ?? row.adsterra_direct_link ?? row.destination_url ?? "",
     // Only an explicit safe_url counts — destination_url holds the offer.

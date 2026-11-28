@@ -779,9 +779,9 @@ function LinksPage() {
                                 Clean
                               </span>
                             </span>
-                            {Number(l.lifetime_clicks || 0) > 0 && (
-                              <span className="text-[10px] font-mono text-muted-foreground/75" title="All-Time Total Clean Visits">
-                                All-Time: {(Number(l.lifetime_clicks || 0) + clicks).toLocaleString()}
+                            {Number((l as any).weekly_clicks_count || 0) > 0 && Number(l.lifetime_clicks || 0) > 0 && (
+                              <span className="text-[10px] font-mono text-muted-foreground/75" title="This Week's Clean Traffic">
+                                This Week: {Number((l as any).weekly_clicks_count || 0).toLocaleString()}
                               </span>
                             )}
                             {botClicks > 0 ? (
