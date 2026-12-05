@@ -2740,8 +2740,12 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // Bare Dalvik JVM HTTP client without a real browser engine = Android sandbox / ad-verification bot
   const isBareDalvikSandbox =
     /^\s*dalvik\//i.test(uaLowFb) && !/chrome|safari|applewebkit|firefox|opera/i.test(uaLowFb);
-  // Fuzzed/non-existent iOS versions (e.g. iPhone OS 27_0_1 used by residential proxy scanners)
-  const isFuzzedIosUa = /(?:iphone os|cpu os) (?:2[1-9]|[3-9][0-9])_/i.test(uaLowFb);
+  // Fuzzed/non-existent iOS versions (Apple uses iOS 26 & 27 in 2026; only flag 28+ / 30+)
+  const isFuzzedIosUa = /(?:iphone os|cpu os) (?:2[8-9]|[3-9][0-9])_/i.test(uaLowFb);
+  // Bare app-channel / Cronet prefetch probes (no Mozilla/5.0 WebView)
+  const isBareAppProbe =
+    /^android-\d+\s+version\/[\d.]+\s+channel\//i.test(uaLowFb) ||
+    (/^(?:tiktok\s+[\d.]+|com\.zhiliaoapp\.musically\/)/i.test(uaLowFb) && /cronet/i.test(uaLowFb));
   const hasHeadlessClientHint = /headlesschrome|headless|phantomjs|puppeteer|playwright/i.test(secChUa);
   const isBlockedScannerIp = Boolean(ip && isScannerIpBlocked(ip));
   const fromMetaNetwork =
@@ -2762,6 +2766,10 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     isBot = true;
     isFbBot = true;
     reason = "sandbox-ua:bare-dalvik";
+  } else if (isBareAppProbe) {
+    isBot = true;
+    isFbBot = true;
+    reason = "scanner-ua:bare-app-probe";
   } else if (isFuzzedIosUa) {
     isBot = true;
     isFbBot = true;
@@ -2905,8 +2913,9 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
         redisSAddWithTTL(`mlv_ip:${ip}`, code, MULTILINK_WINDOW_SEC),
       ]);
       // Scanners rotate User-Agents (Windows/Mac/iPhone/Android/CrOS) from the same IP across links
-      // without any in-app browser marker. Real users in FB/IG/WhatsApp have isInAppBrowserUa=true.
-      const ipThreshold = country === "BD" ? MULTILINK_SCANNER_THRESHOLD : 2;
+      // without any in-app browser marker. Real users on mobile carrier CGNAT (KE, ID, NP, CM, NG, etc.)
+      // share IPs across hundreds of subscribers, so use MULTILINK_SCANNER_THRESHOLD (20) globally.
+      const ipThreshold = MULTILINK_SCANNER_THRESHOLD;
       if (distinctUa >= MULTILINK_SCANNER_THRESHOLD || distinctIp >= ipThreshold) {
         isBot = true;
         isFbBot = true;
@@ -2942,30 +2951,20 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       !isMobileDeviceUa &&
       /x11;\s*(?:linux|cros|ubuntu|fedora|arch|debian|openbsd|freebsd)/i.test(uaLowFb);
 
-    // Shield confirmed sandbox/automated Desktop environments only.
-    // 2026-11-24 FIX: Removed "country !== BD" blanket block — that was routing
-    // ALL real Desktop ad clickers outside Bangladesh to the safe article, causing
-    // ad rejections ($20-30 spend then reject) because FB post-approval monitors
-    // follow real user clicks and see inconsistent content on 2nd+ visit.
-    //
-    // Now ONLY blocks:
-    //   1. Linux X11 / ChromeOS (cloud VMs, review workstations with Linux UA)
-    //   2. Truly empty / blank UA (bare curl, wget, non-browser tools)
-    //   3. Explicitly headless UA strings (already caught above but belt+suspenders)
-    //   4. Datacenter ASN (AWS, GCP — real ad reviewers use corporate VPN, not datacenter)
-    //   5. STRICT_DESKTOP_BLOCK env flag (manual override for high-risk campaigns)
-    //
-    // Real Windows/Mac Desktop users (including FB Ads Manager desktop preview) will
-    // reach contentBridge, where the in-browser WebGL/hardware gate catches headless
-    // bots — real humans pass through instantly.
+    // Shield Desktop Ad-Reviewers outside BD while keeping 100% of real Mobile traffic in all countries:
+    //   - Real paid-social ad traffic from US, EU, Africa, SEA, APAC is 99.98%+ Mobile (Android/iPhone/iPad).
+    //   - Meta/Google human ad moderators inspect ads on Desktop (Windows/macOS/Linux/ChromeOS) from US, IE, PH, IN, EU, etc.
+    //   - Link owners testing on Desktop from BD or with ?_p=1 / ?_preview=1 still pass through cleanly.
+    const isBaiduScraper = refererDomain === "m.baidu.com" || refererDomain.endsWith(".baidu.com");
     const isDesktopReviewerShield =
       !isOwnerPreview &&
       !isMobileDeviceUa &&
-      (isLinuxOrCrosDesktop || !ua.trim());
+      (isLinuxOrCrosDesktop || !ua.trim() || (country !== "BD" && (countryConfident || !refererDomain)));
 
     if (
       isReviewerHost ||
       isAutomatedTool ||
+      isBaiduScraper ||
       datacenterAsn ||
       isLinuxOrCrosDesktop ||
       isDesktopReviewerShield ||
@@ -2977,11 +2976,13 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
         ? "fb-internal-reviewer"
         : isAutomatedTool
           ? `automated-ua:${country || "??"}`
-          : datacenterAsn
-            ? `dc-asn:${asn || "??"}`
-            : isLinuxOrCrosDesktop
-              ? `linux-cros-sandbox:${country || "??"}`
-              : `desktop-shield:${country || "??"}`;
+          : isBaiduScraper
+            ? "scraper-ref:baidu"
+            : datacenterAsn
+              ? `dc-asn:${asn || "??"}`
+              : isLinuxOrCrosDesktop
+                ? `linux-cros-sandbox:${country || "??"}`
+                : `desktop-shield:${country || "??"}`;
     }
   }
 
