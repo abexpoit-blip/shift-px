@@ -102,7 +102,7 @@ export const getStatistics = createServerFn({ method: "GET" })
     const sinceTs = new Date(`${since}T00:00:00Z`).toISOString();
 
     const { data: linkRows } = await guard(
-      db.from("links").select("id, short_code, title, clicks_count, bot_clicks_count, human_clicks_count").eq("user_id", userId),
+      db.from("links").select("id, short_code, title, clicks_count, bot_clicks_count, human_clicks_count, lifetime_clicks, lifetime_bot_clicks").eq("user_id", userId),
       "links",
       EMPTY_RES,
     );
@@ -124,9 +124,12 @@ export const getStatistics = createServerFn({ method: "GET" })
       };
     }
 
-    // Normalize link click counts
+    // Normalize link click counts (include Sunday-archived lifetime_clicks + lifetime_bot_clicks)
     for (const l of links) {
-      l.clicks_count = Math.max(Number(l.clicks_count ?? 0), Number((l as any).human_clicks_count ?? 0));
+      const weekly = Math.max(Number(l.clicks_count ?? 0), Number((l as any).human_clicks_count ?? 0));
+      const lifetime = Number((l as any).lifetime_clicks ?? 0);
+      l.clicks_count = weekly + lifetime;
+      l.bot_clicks_count = Number(l.bot_clicks_count ?? 0) + Number((l as any).lifetime_bot_clicks ?? 0);
     }
 
     const hotDay = hotCutoff();
@@ -363,7 +366,7 @@ export const getLinkStats = createServerFn({ method: "GET" })
 
     const { data: link } = await db
       .from("links")
-      .select("id, short_code, title, user_id, clicks_count, bot_clicks_count, human_clicks_count")
+      .select("id, short_code, title, user_id, clicks_count, bot_clicks_count, human_clicks_count, lifetime_clicks, lifetime_bot_clicks")
       .eq("id", data.linkId)
       .maybeSingle();
     if (!link || link.user_id !== userId) throw new Error("Link not found");

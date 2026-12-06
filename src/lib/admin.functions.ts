@@ -114,7 +114,7 @@ export const adminStats = createServerFn({ method: "GET" })
           premium_6m_count: Number(s.premium_6m_count || 0),
           premium_12m_count: Number(s.premium_12m_count || 0),
         };
-        void redisSet(cacheKey, result, 15_000);
+        void redisSet(cacheKey, result, 60_000);
         return result;
       }
       if (statsErr) console.warn("[adminStats] admin_get_platform_stats failed, using fallback:", statsErr.message);

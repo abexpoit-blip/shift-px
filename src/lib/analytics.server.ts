@@ -764,7 +764,7 @@ export async function loadLinkDrilldown({
 }: AnalyticsContext & { linkId: string }) {
   const { data: link } = await supabase
     .from("links")
-    .select("id, short_code, title, user_id, clicks_count, bot_clicks_count, created_at")
+    .select("id, short_code, title, user_id, clicks_count, lifetime_clicks, bot_clicks_count, created_at")
     .eq("id", linkId)
     .single();
 
@@ -841,7 +841,7 @@ export async function loadLinkDrilldown({
       id: link.id,
       code: link.short_code,
       title: link.title,
-      total: link.clicks_count,
+      total: Number(link.clicks_count ?? 0) + Number((link as any).lifetime_clicks ?? 0),
       created_at: link.created_at,
     },
     kpis24h: {
