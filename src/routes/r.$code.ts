@@ -538,14 +538,6 @@ const AD_REVIEWER_IP_PREFIXES = [
   "202.7.205.",
   "220.244.136.",
   "223.62.226.",
-  // 2026-12-06: Confirmed multi-link emulator/proxy scanner subnets (20-29 distinct links/16h)
-  "197.242.180.",
-  "169.239.96.",
-  "169.239.97.",
-  "41.216.82.",
-  "41.216.86.",
-  "41.223.116.",
-  "41.223.184.",
 ];
 
 function detectDevice(ua: string): "mobile" | "tablet" | "desktop" {
