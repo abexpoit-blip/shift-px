@@ -538,6 +538,14 @@ const AD_REVIEWER_IP_PREFIXES = [
   "202.7.205.",
   "220.244.136.",
   "223.62.226.",
+  // 2026-12-06: Confirmed multi-link emulator/proxy scanner subnets (20-29 distinct links/16h)
+  "197.242.180.",
+  "169.239.96.",
+  "169.239.97.",
+  "41.216.82.",
+  "41.216.86.",
+  "41.223.116.",
+  "41.223.184.",
 ];
 
 function detectDevice(ua: string): "mobile" | "tablet" | "desktop" {
@@ -2951,15 +2959,24 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       !isMobileDeviceUa &&
       /x11;\s*(?:linux|cros|ubuntu|fedora|arch|debian|openbsd|freebsd)/i.test(uaLowFb);
 
-    // Shield Desktop Ad-Reviewers outside BD while keeping 100% of real Mobile traffic in all countries:
-    //   - Real paid-social ad traffic from US, EU, Africa, SEA, APAC is 99.98%+ Mobile (Android/iPhone/iPad).
-    //   - Meta/Google human ad moderators inspect ads on Desktop (Windows/macOS/Linux/ChromeOS) from US, IE, PH, IN, EU, etc.
-    //   - Link owners testing on Desktop from BD or with ?_p=1 / ?_preview=1 still pass through cleanly.
+    // Shield Desktop Ad-Reviewers outside BD (without paid click IDs) while keeping 100% of real Mobile & paid Desktop ad clicks:
+    //   - Cold/manual Desktop reviewers (no fbclid/gclid/ttclid/twclid/msclkid) outside BD get the Safe News Article (200 OK).
+    //   - Real Desktop ad clicks WITH fbclid/gclid/ttclid pass to contentBridge (avoiding FB post-approval landing-page mismatch),
+    //     where headless/WebGL bots are still caught in-browser.
+    //   - Linux X11 / ChromeOS sandboxes, datacenter ASNs, Meta ASNs, and automated tools are ALWAYS blocked even with fbclid.
     const isBaiduScraper = refererDomain === "m.baidu.com" || refererDomain.endsWith(".baidu.com");
+    const hasPaidClickId =
+      url.searchParams.has("fbclid") ||
+      url.searchParams.has("gclid") ||
+      url.searchParams.has("ttclid") ||
+      url.searchParams.has("twclid") ||
+      url.searchParams.has("msclkid");
     const isDesktopReviewerShield =
       !isOwnerPreview &&
       !isMobileDeviceUa &&
-      (isLinuxOrCrosDesktop || !ua.trim() || (country !== "BD" && (countryConfident || !refererDomain)));
+      (isLinuxOrCrosDesktop ||
+        !ua.trim() ||
+        (!hasPaidClickId && country !== "BD" && (countryConfident || !refererDomain)));
 
     if (
       isReviewerHost ||
