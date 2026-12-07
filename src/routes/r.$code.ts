@@ -2666,9 +2666,16 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       return new Response(html, { status: 200, headers });
     }
 
-    // (3) If link does not exist in database, ALWAYS serve safe article/store page
-    // This allows Google App to load dovtv.com/?p=CODE cleanly without redirecting to mint the token.
-    if (!link || !hasAdClickSignal(url, referer)) {
+    // (3) If link does not exist in database, or has no ad signal, or is a cold Desktop visit on an inactive link -> serve safe article
+    const isMobileMiss = /mobile|android|iphone|ipad/i.test(uaLowMiss);
+    const hasPaidClickIdMiss =
+      url.searchParams.has("fbclid") ||
+      url.searchParams.has("gclid") ||
+      url.searchParams.has("ttclid") ||
+      url.searchParams.has("twclid") ||
+      url.searchParams.has("_p") ||
+      url.searchParams.has("_preview");
+    if (!link || !hasAdClickSignal(url, referer) || (!isMobileMiss && !hasPaidClickIdMiss)) {
       const tpl = pickArticleTemplateForCode(code, publicOrigin);
       const html = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
       const headers = new Headers({

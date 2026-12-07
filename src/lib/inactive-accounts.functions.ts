@@ -88,17 +88,28 @@ export async function execute14DayInactivePurge(daysThreshold: number = 14): Pro
   const thresholdMs = daysThreshold * 24 * 60 * 60 * 1000;
   const cutoffDate = new Date(now - thresholdMs);
 
-  // 1. Fetch all admin user IDs to permanently protect them
-  const { data: adminRows } = await supabaseAdmin
-    .from("user_roles")
-    .select("user_id")
-    .eq("role", "admin");
+  // 1. Fetch all admin user IDs + paid user IDs to permanently protect them
+  const [{ data: adminRows }, { data: paidRows }] = await Promise.all([
+    supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin"),
+    supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .neq("plan_slug", "free")
+      .not("plan_slug", "is", null),
+  ]);
   const adminIds = new Set((adminRows ?? []).map((r: any) => r.user_id));
+  for (const pr of paidRows ?? []) {
+    if ((pr as any).id) adminIds.add((pr as any).id);
+  }
 
-  // 2. Fetch all user links to calculate traffic/click history
+  // 2. Fetch all user links to calculate traffic/click history (include lifetime_clicks!)
   const { data: allLinks } = await supabaseAdmin
     .from("links")
-    .select("id, user_id, clicks_count, created_at, updated_at");
+    .select("id, user_id, clicks_count, lifetime_clicks, created_at, updated_at")
+    .limit(10000);
 
   const userLinksMap = new Map<string, any[]>();
   for (const link of allLinks ?? []) {
@@ -141,9 +152,12 @@ export async function execute14DayInactivePurge(daysThreshold: number = 14): Pro
       // Check if logged in within 14 days
       if (lastSignIn > 0 && (now - lastSignIn) < thresholdMs) continue;
 
-      // Check user links and traffic
+      // Check user links and traffic (weekly + lifetime_clicks)
       const userLinks = userLinksMap.get(u.id) || [];
-      const totalClicks = userLinks.reduce((sum, l) => sum + (l.clicks_count || 0), 0);
+      const totalClicks = userLinks.reduce(
+        (sum, l) => sum + (l.clicks_count || 0) + (l.lifetime_clicks || 0),
+        0,
+      );
 
       // Check if any link was created or updated recently
       const hasRecentActivity = userLinks.some((l) => {
