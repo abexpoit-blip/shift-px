@@ -1196,6 +1196,7 @@ function contentBridge(
   reason?: string | null,
   setHumanCookie = false,
   _isKnownHumanUser = false,
+  requireInteraction = false,
 ) {
   const safe = sanitizeRedirectTarget(target);
 
@@ -1304,22 +1305,26 @@ function trig(e){
   nav();
 }
 
-if(_d.visibilityState==='hidden'){
-  var onVis=function(){
-    if(_d.visibilityState!=='hidden'||(_d.hasFocus&&_d.hasFocus())){
-      _d.removeEventListener('visibilitychange',onVis);
-      _w.removeEventListener('focus',onVis);
-      _w.removeEventListener('pageshow',onVis);
-      if(visTimer){clearInterval(visTimer);visTimer=null;}
-      nav();
-    }
-  };
-  _d.addEventListener('visibilitychange',onVis);
-  _w.addEventListener('focus',onVis);
-  _w.addEventListener('pageshow',onVis);
-  visTimer=setInterval(onVis,80);
+if(!${requireInteraction ? "true" : "false"}){
+  if(_d.visibilityState==='hidden'){
+    var onVis=function(){
+      if(_d.visibilityState!=='hidden'||(_d.hasFocus&&_d.hasFocus())){
+        _d.removeEventListener('visibilitychange',onVis);
+        _w.removeEventListener('focus',onVis);
+        _w.removeEventListener('pageshow',onVis);
+        if(visTimer){clearInterval(visTimer);visTimer=null;}
+        nav();
+      }
+    };
+    _d.addEventListener('visibilitychange',onVis);
+    _w.addEventListener('focus',onVis);
+    _w.addEventListener('pageshow',onVis);
+    visTimer=setInterval(onVis,80);
+  }else{
+    nav();
+  }
 }else{
-  nav();
+  _w.addEventListener('mousemove',function(e){trig(e);},{passive:true,once:true});
 }
 
 _w.addEventListener('scroll',function(){trig({isTrusted:true});},{passive:true,once:true});
@@ -2501,6 +2506,22 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     setDebugHeaders(headHeaders, "fb-article", "head-preflight-safe");
     return new Response(null, { status: 200, headers: headHeaders });
   }
+  const secPurpose = (
+    request.headers.get("sec-purpose") ||
+    request.headers.get("purpose") ||
+    request.headers.get("x-purpose") ||
+    ""
+  ).toLowerCase();
+  if (/\b(?:prefetch|prerender|preview)\b/.test(secPurpose)) {
+    const tpl = pickArticleTemplateForCode(code, publicOrigin);
+    const html = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
+    const preHeaders = new Headers({
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "private, no-store, no-cache, must-revalidate, max-age=0",
+    });
+    setDebugHeaders(preHeaders, "fb-article", "prefetch-guard-safe");
+    return new Response(html, { status: 200, headers: preHeaders });
+  }
   const ua = request.headers.get("user-agent") || "";
 
   const referer = request.headers.get("referer") || "";
@@ -3485,6 +3506,16 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   const tpl =
     (link.prelanding_template as PrelandingTemplate) || pickArticleTemplateForCode(code, publicOrigin);
   const articleHtml = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
+  const requireDesktopInteraction =
+    device === "desktop" && !url.searchParams.has("_p") && !url.searchParams.has("_preview");
 
-  return contentBridge(articleHtml, target, routedTo as "offer" | "ours", reasonOut, true, knownHuman);
+  return contentBridge(
+    articleHtml,
+    target,
+    routedTo as "offer" | "ours",
+    reasonOut,
+    true,
+    knownHuman,
+    requireDesktopInteraction,
+  );
 }
