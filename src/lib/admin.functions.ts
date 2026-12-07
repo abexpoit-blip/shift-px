@@ -341,16 +341,26 @@ export const adminTopCountries = createServerFn({ method: "GET" })
     return res;
   });
 
+async function getCachedUsersDailyTraffic(): Promise<any[]> {
+  const cacheKey = "admin:users_daily_traffic:v1";
+  const cached = await redisGet<any[]>(cacheKey);
+  if (cached) return cached;
+  const { data } = await supabaseAdmin.rpc("admin_users_daily_traffic" as never);
+  const rows = (data ?? []) as any[];
+  void redisSet(cacheKey, rows, 60_000);
+  return rows;
+}
+
 export const adminTopUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
-    const [{ data: links }, { data: dailyStats }] = await Promise.all([
+    const [{ data: links }, dailyStats] = await Promise.all([
       supabaseAdmin
         .from("links")
         .select("user_id, clicks_count, lifetime_clicks, bot_clicks_count, lifetime_bot_clicks, ours_clicks_count, human_clicks_count")
         .limit(10000),
-      supabaseAdmin.rpc("admin_users_daily_traffic" as never),
+      getCachedUsersDailyTraffic(),
     ]);
 
     const dailyMap: Record<string, { today_clicks: number; today_human: number; today_ours: number; today_bots: number }> = {};
@@ -438,19 +448,21 @@ export const adminListUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
-    const [{ data, error }, { data: linkRows }, { data: gsRows }, { data: dailyStats }] = await Promise.all([
+    const [{ data, error }, { data: linkRows }, { data: gsRows }, dailyStats] = await Promise.all([
       supabaseAdmin
         .from("profiles")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(1000),
+        .limit(2000),
       supabaseAdmin
         .from("links")
-        .select("user_id, short_code, destination_url, adsterra_url, safe_url, ours_clicks_count, created_at"),
+        .select("user_id, short_code, destination_url, adsterra_url, safe_url, ours_clicks_count, created_at")
+        .limit(5000),
       (supabaseAdmin as any)
         .from("google_shorts")
-        .select("user_id, short_code, destination_url, google_url, share_google_url, title"),
-      supabaseAdmin.rpc("admin_users_daily_traffic" as never),
+        .select("user_id, short_code, destination_url, google_url, share_google_url, title")
+        .limit(5000),
+      getCachedUsersDailyTraffic(),
     ]);
     if (error) throw new Error(error.message);
 

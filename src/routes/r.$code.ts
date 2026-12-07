@@ -2937,7 +2937,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   if (!isBot) {
     const isAutomatedTool =
       hasHeadlessClientHint ||
-      /headless|phantom|electron|puppeteer|playwright|selenium|webdriver|httpclient|curl|wget|python|aiohttp|httpx|scrapy|go-http|java\/|okhttp|axios|node-fetch|undici|got\/|libwww-perl|postman|insomnia|scanner|lighthouse|pingdom|gtmetrix|pagespeed|urlscan|virustotal/i.test(
+      /headless|phantom|electron|puppeteer|playwright|selenium|webdriver|httpclient|curl|wget|python|aiohttp|httpx|scrapy|go-http|java\/|okhttp|axios|node-fetch|undici|got\/|libwww-perl|postman|insomnia|scanner|lighthouse|pingdom|gtmetrix|pagespeed|urlscan|virustotal|playbook|rim tablet|kfapwi|silk\//i.test(
         uaLowFb,
       );
     const datacenterAsn = !!asn && (DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn));
@@ -2968,7 +2968,9 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       !isMobileDeviceUa &&
       (isLinuxOrCrosDesktop ||
         !ua.trim() ||
-        (!hasPaidClickId && country !== "BD" && (countryConfident || !refererDomain)));
+        (!hasPaidClickId &&
+          (refererDomain === "www.google.com" ||
+            (country !== "BD" && (countryConfident || !refererDomain)))));
 
     if (
       isReviewerHost ||
