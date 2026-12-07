@@ -157,7 +157,7 @@ export const getStatistics = createServerFn({ method: "GET" })
         "click_dim_daily",
         EMPTY_RES,
       ),
-      // HOT: last 2 days straight from the raw table
+      // HOT: last 2 days straight from the raw table (capped at 5,000 recent rows so high-volume users never hit 8s timeout)
       guard(
         db
           .from("clicks")
@@ -165,7 +165,7 @@ export const getStatistics = createServerFn({ method: "GET" })
           .in("link_id", linkIds)
           .gte("created_at", hotTs)
           .order("created_at", { ascending: false })
-          .limit(20000),
+          .limit(5000),
         "clicks",
         EMPTY_RES,
       ),
