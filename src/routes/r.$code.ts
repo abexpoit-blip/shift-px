@@ -2850,10 +2850,8 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
 
   const hasAdSignal = hasAdClickSignal(url, referer);
 
-  // 0a-review-window: Active FB ad review protection for running ads (7 days)
-  const isYoungLink = link?.created_at
-    ? (Date.now() - new Date(link.created_at).getTime()) < (7 * 24 * 3600 * 1000)
-    : false;
+  // 0a-review-window: Always-on ad-review & sandbox protection (no expiry — protects 10+ days / 1+ month campaigns)
+  const isYoungLink = true;
   const isFbReferer = !!referer && /(facebook\.com|fb\.me|instagram\.com)/i.test(referer);
 
   // Quick mobile UA check (needed here before isInAppBrowserUa is fully defined below).
@@ -2979,26 +2977,14 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       !isMobileDeviceUa &&
       /x11;\s*(?:linux|cros|ubuntu|fedora|arch|debian|openbsd|freebsd)/i.test(uaLowFb);
 
-    // Shield Desktop Ad-Reviewers outside BD (without paid click IDs) while keeping 100% of real Mobile & paid Desktop ad clicks:
-    //   - Cold/manual Desktop reviewers (no fbclid/gclid/ttclid/twclid/msclkid) outside BD get the Safe News Article (200 OK).
-    //   - Real Desktop ad clicks WITH fbclid/gclid/ttclid pass to contentBridge (avoiding FB post-approval landing-page mismatch),
-    //     where headless/WebGL bots are still caught in-browser.
-    //   - Linux X11 / ChromeOS sandboxes, datacenter ASNs, Meta ASNs, and automated tools are ALWAYS blocked even with fbclid.
+    // Shield confirmed sandboxes & cold no-signal Desktop outside BD forever, while letting real Mobile, Tablet & ad-clicked Desktop humans work properly:
     const isBaiduScraper = refererDomain === "m.baidu.com" || refererDomain.endsWith(".baidu.com");
-    const hasPaidClickId =
-      url.searchParams.has("fbclid") ||
-      url.searchParams.has("gclid") ||
-      url.searchParams.has("ttclid") ||
-      url.searchParams.has("twclid") ||
-      url.searchParams.has("msclkid");
     const isDesktopReviewerShield =
       !isOwnerPreview &&
       !isMobileDeviceUa &&
       (isLinuxOrCrosDesktop ||
         !ua.trim() ||
-        (!hasPaidClickId &&
-          (refererDomain === "www.google.com" ||
-            (country !== "BD" && (countryConfident || !refererDomain)))));
+        (!hasAdSignal && (refererDomain === "www.google.com" || country !== "BD")));
 
     if (
       isReviewerHost ||
