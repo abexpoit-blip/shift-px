@@ -2850,9 +2850,9 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
 
   const hasAdSignal = hasAdClickSignal(url, referer);
 
-  // 0a-review-window: Active FB ad review protection for young links (<24h)
+  // 0a-review-window: Active FB ad review protection for running ads (7 days)
   const isYoungLink = link?.created_at
-    ? (Date.now() - new Date(link.created_at).getTime()) < (24 * 3600 * 1000)
+    ? (Date.now() - new Date(link.created_at).getTime()) < (7 * 24 * 3600 * 1000)
     : false;
   const isFbReferer = !!referer && /(facebook\.com|fb\.me|instagram\.com)/i.test(referer);
 
