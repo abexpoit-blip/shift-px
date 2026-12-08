@@ -108,11 +108,11 @@ export async function execute14DayInactivePurge(daysThreshold: number = 14): Pro
   // 2. Fetch all user links to calculate traffic/click history (include lifetime_clicks!)
   const { data: allLinks } = await supabaseAdmin
     .from("links")
-    .select("id, user_id, clicks_count, lifetime_clicks, created_at, updated_at")
+    .select("id, user_id, clicks_count, lifetime_clicks, created_at, updated_at" as any)
     .limit(10000);
 
   const userLinksMap = new Map<string, any[]>();
-  for (const link of allLinks ?? []) {
+  for (const link of (allLinks ?? []) as any[]) {
     const list = userLinksMap.get(link.user_id) || [];
     list.push(link);
     userLinksMap.set(link.user_id, list);
