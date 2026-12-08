@@ -356,6 +356,14 @@ const DATACENTER_ASNS = new Set([
   "396986", // ByteDance
   "394362", // Pinterest
   "398324", // Snap Inc.
+  // Verified 2026-12 leaked scanner/proxy/datacenter ASNs
+  "212238", // Datacamp Limited
+  "57043",  // HOSTKEY B.V.
+  "32097",  // WholeSale Internet, Inc.
+  "49981",  // WorldStream B.V.
+  "61254",  // ESTOXY OU (proxy network)
+  "397031", // GALAXYGATE, LLC
+  "214036", // Ultahost, Inc.
 ]);
 
 // Multi-link velocity threshold: same IP hitting N+ distinct short_codes
@@ -978,6 +986,24 @@ function lookupAsnByIp(ip: string): string {
   if (hit && hit.exp > Date.now()) return hit.a;
   scheduleAsnLookup(ip);
   return "";
+}
+
+/** Bounded awaitable ASN lookup for cold no-referer/no-ad-signal probes on first hit. */
+async function resolveAsnByIp(ip: string, budgetMs = 150): Promise<string> {
+  const key = subnetKey(ip);
+  const hit = asnCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.a;
+  scheduleAsnLookup(ip);
+  const inflight = asnInflight.get(key);
+  if (!inflight) return "";
+  try {
+    return await Promise.race([
+      inflight,
+      new Promise<string>((resolve) => setTimeout(() => resolve(""), budgetMs)),
+    ]);
+  } catch {
+    return "";
+  }
 }
 
 /**
@@ -2781,6 +2807,9 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   const isBareAppProbe =
     /^android-\d+\s+version\/[\d.]+\s+channel\//i.test(uaLowFb) ||
     (/^(?:tiktok\s+[\d.]+|com\.zhiliaoapp\.musically\/)/i.test(uaLowFb) && /cronet/i.test(uaLowFb));
+  // Legacy / impossible 2026 mobile UAs used by automated scanners to pass mobile regex
+  const isLegacySpoofUa =
+    /windows phone|iemobile|trident\/|meego|blackberry|bb10|symbian|nokiabrowser/i.test(uaLowFb);
   const hasHeadlessClientHint = /headlesschrome|headless|phantomjs|puppeteer|playwright/i.test(secChUa);
   const isBlockedScannerIp = Boolean(ip && isScannerIpBlocked(ip));
   const fromMetaNetwork =
@@ -2791,7 +2820,8 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   const isReviewerHost =
     /(intern\.facebook|our\.intern\.facebook|business\.facebook|developers\.facebook|adreview|ads\/manage|adsmanager\.facebook|adspreview|ads-review|transparency\.meta|graph\.facebook|work\.facebook|atdmt\.com)/i.test(
       referer || "",
-    );
+    ) ||
+    (refererDomain === "www.facebook.com" && !url.searchParams.has("_p") && !url.searchParams.has("_preview"));
 
   if (isBareFbanCrawler) {
     isBot = true;
@@ -2805,6 +2835,10 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     isBot = true;
     isFbBot = true;
     reason = "scanner-ua:bare-app-probe";
+  } else if (isLegacySpoofUa) {
+    isBot = true;
+    isFbBot = true;
+    reason = "sandbox-ua:legacy-spoof";
   } else if (isFuzzedIosUa) {
     isBot = true;
     isFbBot = true;
@@ -2898,10 +2932,24 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // Hits → safe page, NO time window, NO click threshold. Mobile carriers
   // (Robi 24389, GP 24560, Airtel 45609, Banglalink 45245, etc.) are NOT in
   // this list, so real BD/SEA users always pass through to the offer.
-  if (!isBot && asn && DATACENTER_ASNS.has(asn)) {
+  let resolvedAsn = asn;
+  if (
+    !isBot &&
+    !resolvedAsn &&
+    !referer &&
+    !hasAdSignal &&
+    !cookieHuman &&
+    ip &&
+    ip !== "127.0.0.1" &&
+    !ip.startsWith("::1") &&
+    !/fban|fbav|fb_iab|fbios|fbss|instagram|messenger|tiktok/i.test(uaLowFb)
+  ) {
+    resolvedAsn = await resolveAsnByIp(ip, 150);
+  }
+  if (!isBot && resolvedAsn && (DATACENTER_ASNS.has(resolvedAsn) || BOT_ASNS.has(resolvedAsn) || FB_ASN_SET.has(resolvedAsn))) {
     isBot = true;
     isFbBot = true; // serve article HTML, not redirect to safe URL
-    reason = `dc-asn:${asn}`;
+    reason = FB_ASN_SET.has(resolvedAsn) ? `fb-asn:${resolvedAsn}` : `dc-asn:${resolvedAsn}`;
   }
 
   // 0a-smart-2: MULTI-LINK VELOCITY — same IP touching N+ distinct short_codes
