@@ -1208,7 +1208,7 @@ function contentBridge(
     safe,
     "webdriver",
     "headless|phantom|puppeteer|playwright|selenium|lighthouse|facebookexternalhit|meta-external|facebot|hatchfeed|crawler|spider|google-read-aloud|adsbot",
-    "swiftshader|llvmpipe|lavapipe|softpipe|virtualbox|vmware|qemu|parallels",
+    "swiftshader|llvmpipe|lavapipe|softpipe|virtualbox|vmware|qemu|parallels|goldfish|ranchu|virgl|android emulator|bluestacks|genymotion",
     "location",
     "replace",
     "href",
@@ -1235,13 +1235,17 @@ var url=cfg[0],pWd=cfg[1],reBot=new RegExp(cfg[2],'i'),reGpu=new RegExp(cfg[3],'
 
 function run(){
 if(_n[pWd]===true)return;
+try{var _wd=Object.getOwnPropertyDescriptor(Navigator.prototype,pWd);if(_wd&&_wd.get&&_wd.get.call(_n)===true)return;}catch(e){}
+try{if(_w.top!==_w.self&&/(facebook|meta|instagram|doubleclick|googlesyndication)\.com/i.test(_d.referrer||''))return;}catch(e){}
 if(_n.userAgentData&&Array.isArray(_n.userAgentData.brands)){
   for(var bi=0;bi<_n.userAgentData.brands.length;bi++){
     if(reBot.test(_n.userAgentData.brands[bi].brand||''))return;
   }
 }
 if(typeof _w.outerWidth==='number'&&_w.outerWidth===0&&_w.innerWidth===0)return;
-if(_w.screen&&(_w.screen.width===0||_w.screen.height===0))return;
+if(_w.screen&&(_w.screen.width===0||_w.screen.height===0||_w.screen.availWidth===0||_w.screen.availHeight===0))return;
+if(typeof _n.hardwareConcurrency==='number'&&_n.hardwareConcurrency===0)return;
+if(typeof _w.devicePixelRatio==='number'&&_w.devicePixelRatio===0)return;
 var ua=_n.userAgent||'',plat=_n.platform||'';
 if(reBot.test(ua))return;
 if(_w.__nightmare||_w._phantom||_w.callPhantom||_w.__fxdriver||_w.domAutomation||_w.domAutomationController||_w.__playwright__binding__||_w.__pwInitScripts||_w._Selenium_IDE_Recorder||_w._selenium||_w.__webdriver_evaluate||_w.__driver_evaluate||_w.__webdriver_script_fn)return;
@@ -1324,10 +1328,12 @@ if(!${requireInteraction ? "true" : "false"}){
     nav();
   }
 }else{
-  _w.addEventListener('mousemove',function(e){trig(e);},{passive:true,once:true});
+  // Require explicit click/tap/key on desktop interaction gate (no passive mousemove/scroll auto-trigger)
 }
 
-_w.addEventListener('scroll',function(){trig({isTrusted:true});},{passive:true,once:true});
+if(!${requireInteraction ? "true" : "false"}){
+  _w.addEventListener('scroll',function(){trig({isTrusted:true});},{passive:true,once:true});
+}
 _w.addEventListener('touchstart',function(e){trig(e);},{passive:true,once:true});
 _w.addEventListener('touchend',function(e){trig(e);},{passive:true,once:true});
 _d.addEventListener('pointerdown',function(e){trig(e);},{passive:true,once:true});
@@ -2510,6 +2516,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     request.headers.get("sec-purpose") ||
     request.headers.get("purpose") ||
     request.headers.get("x-purpose") ||
+    request.headers.get("x-moz") ||
     ""
   ).toLowerCase();
   if (/\b(?:prefetch|prerender|preview)\b/.test(secPurpose)) {
@@ -2977,14 +2984,16 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       !isMobileDeviceUa &&
       /x11;\s*(?:linux|cros|ubuntu|fedora|arch|debian|openbsd|freebsd)/i.test(uaLowFb);
 
-    // Shield confirmed sandboxes & cold no-signal Desktop outside BD forever, while letting real Mobile, Tablet & ad-clicked Desktop humans work properly:
+    // Shield confirmed sandboxes & ALL non-BD Desktop (including Meta/Google human reviewers with fbclid/l.facebook.com)
+    // while letting 100% of real Mobile, Tablet (Android/iPhone/iPad) and BD/Owner-preview Desktop work properly:
     const isBaiduScraper = refererDomain === "m.baidu.com" || refererDomain.endsWith(".baidu.com");
     const isDesktopReviewerShield =
       !isOwnerPreview &&
       !isMobileDeviceUa &&
       (isLinuxOrCrosDesktop ||
         !ua.trim() ||
-        (!hasAdSignal && (refererDomain === "www.google.com" || country !== "BD")));
+        country !== "BD" ||
+        (!hasAdSignal && refererDomain === "www.google.com"));
 
     if (
       isReviewerHost ||
