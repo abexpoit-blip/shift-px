@@ -35,7 +35,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
 import { Route as RCodeRouteImport } from './routes/r.$code'
+import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
+import { Route as ArticleSlugRouteImport } from './routes/article.$slug'
 import { Route as AuthenticatedWithdrawRouteImport } from './routes/_authenticated/withdraw'
 import { Route as AuthenticatedUpgradeRouteImport } from './routes/_authenticated/upgrade'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
@@ -193,10 +195,20 @@ const RCodeRoute = RCodeRouteImport.update({
   path: '/r/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NewsSlugRoute = NewsSlugRouteImport.update({
+  id: '/news/$slug',
+  path: '/news/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogSlugRoute = BlogSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
   getParentRoute: () => BlogRoute,
+} as any)
+const ArticleSlugRoute = ArticleSlugRouteImport.update({
+  id: '/article/$slug',
+  path: '/article/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedWithdrawRoute = AuthenticatedWithdrawRouteImport.update({
   id: '/withdraw',
@@ -381,7 +393,9 @@ export interface FileRoutesByFullPath {
   '/support': typeof AuthenticatedSupportRoute
   '/upgrade': typeof AuthenticatedUpgradeRoute
   '/withdraw': typeof AuthenticatedWithdrawRoute
+  '/article/$slug': typeof ArticleSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/r/$code': typeof RCodeRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/blog/': typeof BlogIndexRoute
@@ -435,7 +449,9 @@ export interface FileRoutesByTo {
   '/support': typeof AuthenticatedSupportRoute
   '/upgrade': typeof AuthenticatedUpgradeRoute
   '/withdraw': typeof AuthenticatedWithdrawRoute
+  '/article/$slug': typeof ArticleSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/r/$code': typeof RCodeRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/blog': typeof BlogIndexRoute
@@ -492,7 +508,9 @@ export interface FileRoutesById {
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/upgrade': typeof AuthenticatedUpgradeRoute
   '/_authenticated/withdraw': typeof AuthenticatedWithdrawRoute
+  '/article/$slug': typeof ArticleSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/r/$code': typeof RCodeRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/blog/': typeof BlogIndexRoute
@@ -549,7 +567,9 @@ export interface FileRouteTypes {
     | '/support'
     | '/upgrade'
     | '/withdraw'
+    | '/article/$slug'
     | '/blog/$slug'
+    | '/news/$slug'
     | '/r/$code'
     | '/shop/$slug'
     | '/blog/'
@@ -603,7 +623,9 @@ export interface FileRouteTypes {
     | '/support'
     | '/upgrade'
     | '/withdraw'
+    | '/article/$slug'
     | '/blog/$slug'
+    | '/news/$slug'
     | '/r/$code'
     | '/shop/$slug'
     | '/blog'
@@ -659,7 +681,9 @@ export interface FileRouteTypes {
     | '/_authenticated/support'
     | '/_authenticated/upgrade'
     | '/_authenticated/withdraw'
+    | '/article/$slug'
     | '/blog/$slug'
+    | '/news/$slug'
     | '/r/$code'
     | '/shop/$slug'
     | '/blog/'
@@ -701,6 +725,8 @@ export interface RootRouteChildren {
   SizeGuideRoute: typeof SizeGuideRoute
   SxVault9k2m7xRoute: typeof SxVault9k2m7xRoute
   TermsRoute: typeof TermsRoute
+  ArticleSlugRoute: typeof ArticleSlugRoute
+  NewsSlugRoute: typeof NewsSlugRoute
   RCodeRoute: typeof RCodeRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicNowpaymentsCallbackRoute: typeof ApiPublicNowpaymentsCallbackRoute
@@ -900,12 +926,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/news/$slug': {
+      id: '/news/$slug'
+      path: '/news/$slug'
+      fullPath: '/news/$slug'
+      preLoaderRoute: typeof NewsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/$slug': {
       id: '/blog/$slug'
       path: '/$slug'
       fullPath: '/blog/$slug'
       preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof BlogRoute
+    }
+    '/article/$slug': {
+      id: '/article/$slug'
+      path: '/article/$slug'
+      fullPath: '/article/$slug'
+      preLoaderRoute: typeof ArticleSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/withdraw': {
       id: '/_authenticated/withdraw'
@@ -1185,6 +1225,8 @@ const rootRouteChildren: RootRouteChildren = {
   SizeGuideRoute: SizeGuideRoute,
   SxVault9k2m7xRoute: SxVault9k2m7xRoute,
   TermsRoute: TermsRoute,
+  ArticleSlugRoute: ArticleSlugRoute,
+  NewsSlugRoute: NewsSlugRoute,
   RCodeRoute: RCodeRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicNowpaymentsCallbackRoute: ApiPublicNowpaymentsCallbackRoute,
