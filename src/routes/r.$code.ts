@@ -24,6 +24,7 @@ import { DEFAULT_SHORT_ORIGIN } from "@/lib/short-domains";
 import { resolveDestination } from "@/lib/destination-rotation";
 import { extractAttributionFromUrl, buildAdsterraOfferUrl } from "@/lib/adsterra-attribution";
 import { lookupStaticAsn } from "@/lib/datacenter-cidr";
+import { lookupLocalAsn, DATACENTER_ORG_RE } from "@/lib/local-asn.server";
 
 const DEFAULT_PLATFORM_OFFER_URL =
   "https://holylocusturtle.com/qcun05ba52?key=627eae6ba72f008dc083888e50aa1c5f";
@@ -364,6 +365,10 @@ const DATACENTER_ASNS = new Set([
   "61254",  // ESTOXY OU (proxy network)
   "397031", // GALAXYGATE, LLC
   "214036", // Ultahost, Inc.
+  "401742", // ServerOptima
+  "63023",  // GTHost
+  "46873",  // Host Color
+  "30058",  // FDCservers.net
 ]);
 
 // Multi-link velocity threshold: same IP hitting N+ distinct short_codes
@@ -2569,10 +2574,12 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // Cloudflare only sends cf-asn on proxied hostnames. The shortener domain runs
   // DNS-only, so without this fallback every ASN rule (Meta allowlist, datacenter
   // block) silently never matched.
-  // lookupStaticAsn(ip) checks official Meta & Cloud Datacenter CIDR ranges in ~100ns
-  // with zero network I/O so even the very first hit from any AWS/GCP/Azure/OVH/Meta IP
+  // lookupStaticAsn(ip) checks official Meta & Cloud Datacenter CIDR ranges in ~100ns,
+  // and lookupLocalAsn(ip) reads offline GeoLite2-ASN.mmdb (IPv4 + IPv6) in ~0.02ms
+  // with zero network I/O so even the very first hit from any VPS/proxy/datacenter IP
   // is caught immediately without waiting for background API cache warming.
-  const asn = cfAsn || (ip ? lookupStaticAsn(ip) || lookupAsnByIp(ip) : "");
+  const localAsnInfo = ip ? lookupLocalAsn(ip) : null;
+  const asn = cfAsn || (ip ? lookupStaticAsn(ip) || localAsnInfo?.asn || lookupAsnByIp(ip) : "");
 
   // Country resolution, with a CONFIDENCE flag.
   //
@@ -2950,6 +2957,10 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     isBot = true;
     isFbBot = true; // serve article HTML, not redirect to safe URL
     reason = FB_ASN_SET.has(resolvedAsn) ? `fb-asn:${resolvedAsn}` : `dc-asn:${resolvedAsn}`;
+  } else if (!isBot && localAsnInfo?.org && DATACENTER_ORG_RE.test(localAsnInfo.org)) {
+    isBot = true;
+    isFbBot = true;
+    reason = `dc-org:${localAsnInfo.asn || "unknown"}`;
   }
 
   // 0a-smart-2: MULTI-LINK VELOCITY — same IP touching N+ distinct short_codes
