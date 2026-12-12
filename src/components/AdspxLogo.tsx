@@ -22,7 +22,7 @@ export function AdspxMark({ className = "h-8 w-8", glow = true }: LogoMarkProps)
       xmlns="http://www.w3.org/2000/svg"
       role="img"
       aria-label="AdsPx Logo"
-      className={`block shrink-0 ${className}`}
+      className={`block shrink-0 overflow-visible ${className}`}
       style={glow ? { filter: "drop-shadow(0 0 14px rgba(99, 102, 241, 0.45))" } : undefined}
     >
       <defs>
@@ -198,6 +198,36 @@ export function AdspxMark({ className = "h-8 w-8", glow = true }: LogoMarkProps)
       <circle cx="39" cy="39" r="1" fill="#00F5FF">
         <animate attributeName="opacity" values="0.3;1;0.3" dur="2s" repeatCount="indefinite" />
       </circle>
+
+      {/* Festive December Christmas Santa Hat */}
+      <g transform="translate(1, -6) rotate(12 24 8)">
+        <path
+          d="M13 11 C15 1, 25 -5, 36 -2 C33 3, 33 7, 34 11 Z"
+          fill="#EF4444"
+        />
+        <path
+          d="M23 -2.5 C28 -3, 33 -2.2, 36 -2 C33 3, 33 7, 34 11 L26 11 C25.5 5, 24.5 1, 23 -2.5 Z"
+          fill="#DC2626"
+        />
+        <rect
+          x="10.5"
+          y="8.5"
+          width="25"
+          height="5.5"
+          rx="2.75"
+          fill="#FFFFFF"
+          stroke="#CBD5E1"
+          strokeWidth="0.7"
+        />
+        <circle
+          cx="36.8"
+          cy="-1.5"
+          r="3.3"
+          fill="#FFFFFF"
+          stroke="#CBD5E1"
+          strokeWidth="0.7"
+        />
+      </g>
     </svg>
   );
 }

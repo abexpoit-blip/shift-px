@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AdspxMark } from "@/components/AdspxLogo";
+import { WinterIceOverlay } from "@/components/winter-ice-overlay";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in — Adspx" }] }),
@@ -79,8 +80,9 @@ function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen grid place-items-center bg-background px-6">
-      <div className="w-full max-w-md">
+    <div className="relative min-h-screen grid place-items-center bg-background px-6">
+      <WinterIceOverlay />
+      <div className="relative z-10 w-full max-w-md">
         <Link to="/" className="flex items-center justify-center gap-3 mb-8 group">
           <AdspxMark className="h-12 w-12 transition-transform duration-300 group-hover:scale-105" glow />
           <span className="font-display font-black text-2xl tracking-tight">

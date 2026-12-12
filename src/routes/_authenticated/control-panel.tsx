@@ -6123,12 +6123,12 @@ function GoogleLinksTab() {
             </p>
 
             {(poolQ.data?.available ?? 0) === 0 && !googleTokenInput.trim() && (
-              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-300 flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                 <div className="space-y-1">
-                  <p className="font-bold text-amber-200">Token Slot Stock is empty (0 Available)</p>
-                  <p className="text-[11px] text-amber-300/90 leading-relaxed">
-                    To generate a clean token with zero subdomains, run <code className="font-mono text-amber-200 bg-amber-950/40 px-1 py-0.5 rounded">AdsPx_Token_Worker.bat</code> on your PC to add slots to the pool, or enter a custom token in <strong>"Use custom token"</strong> below.
+                  <p className="font-bold text-amber-900 dark:text-amber-200">Token Slot Stock is empty (0 Available)</p>
+                  <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                    To generate a clean token with zero subdomains, run <code className="font-mono text-amber-900 dark:text-amber-200 bg-amber-500/15 dark:bg-amber-950/40 px-1 py-0.5 rounded">AdsPx_Token_Worker.bat</code> on your PC to add slots to the pool, or enter a custom token in <strong>"Use custom token"</strong> below.
                   </p>
                 </div>
               </div>

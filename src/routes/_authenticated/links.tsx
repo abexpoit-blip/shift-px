@@ -544,8 +544,8 @@ function LinksPage() {
                   <div
                     className={`p-3 rounded-xl border flex flex-col gap-1 transition-all ${
                       !userQuota.canMintToken
-                        ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                        : "bg-indigo-500/10 border-indigo-500/25 text-indigo-200"
+                        ? "bg-amber-500/10 border-amber-500/35 text-amber-800 dark:text-amber-300"
+                        : "bg-indigo-500/10 border-indigo-500/30 text-indigo-800 dark:text-indigo-200"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 flex-wrap">

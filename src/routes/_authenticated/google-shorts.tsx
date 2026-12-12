@@ -193,7 +193,7 @@ function GoogleShortsPage() {
                 <GoogleGIcon className="h-3.5 w-3.5" /> High Deliverability
               </span>
               {isAdmin && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-3 py-1 text-[11px] font-bold text-indigo-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/35 bg-indigo-500/15 px-3 py-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
                   <span className="h-2 w-2 rounded-full bg-indigo-400 animate-pulse" />
                   Admin Mode (All Users' Links)
                 </span>
@@ -404,7 +404,7 @@ function GoogleShortsPage() {
               className={`p-3.5 rounded-2xl border flex flex-col gap-1.5 transition-all ${
                 !userQuota.canMintToken
                   ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                  : "bg-indigo-500/10 border-indigo-500/25 text-indigo-200"
+                  : "bg-indigo-500/10 border-indigo-500/30 text-indigo-800 dark:text-indigo-200"
               }`}
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -422,7 +422,7 @@ function GoogleShortsPage() {
                   className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
                     !userQuota.canMintToken
                       ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
-                      : "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
+                      : "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/35"
                   }`}
                 >
                   {userQuota.isUnlimited
@@ -453,10 +453,10 @@ function GoogleShortsPage() {
             <div className="p-3 rounded-xl border border-indigo-500/25 bg-indigo-500/5 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <GoogleGIcon className="h-4 w-4" />
-                <span className="font-mono text-xs font-bold text-indigo-300">share.google</span>
+                <span className="font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300">share.google</span>
                 <span className="text-[10px] text-muted-foreground">• Official Android Google App Token Pool</span>
               </div>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-300 bg-indigo-500/15 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 bg-indigo-500/15 px-2 py-0.5 rounded-md">
                 Token Pool
               </span>
             </div>
@@ -568,21 +568,21 @@ function GoogleShortsPage() {
             <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase text-emerald-400">
               <CheckCircle2 className="h-4 w-4 text-emerald-400" /> Ready to Use on Facebook &amp; Social
             </span>
-            <span className="text-[11px] font-mono text-emerald-300/80 font-bold">
+            <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300 font-bold">
               DA 100 Whitelisted Domain
             </span>
           </div>
 
           {/* Primary Google Link */}
           <div className="space-y-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
               Official Google Domain Link:
             </span>
             <div className="flex items-center gap-2">
               <Input
                 readOnly
                 value={result.googleUrl}
-                className="font-mono text-xs h-11 bg-background/80 text-emerald-300 border-emerald-500/40 select-all font-bold"
+                className="font-mono text-xs h-11 bg-background/80 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 select-all font-bold"
               />
               <Button
                 className="h-11 px-5 text-xs font-bold gap-2 shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-500/20"
@@ -629,7 +629,7 @@ function GoogleShortsPage() {
                 <Input
                   readOnly
                   value={`https://search.app/fdl?link=${result.destinationShortUrl}`}
-                  className="font-mono text-xs h-10 bg-background/80 text-blue-300 border-blue-500/30 select-all font-semibold"
+                  className="font-mono text-xs h-10 bg-background/80 text-blue-700 dark:text-blue-300 border-blue-500/35 select-all font-semibold"
                 />
                 <Button
                   variant="outline"
@@ -754,7 +754,7 @@ function GoogleShortsPage() {
                                 <Sparkles className="h-2.5 w-2.5" /> search.app
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 text-[10px] font-mono font-bold">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/35 px-1.5 py-0.5 text-[10px] font-mono font-bold">
                                 <Zap className="h-2.5 w-2.5" /> share.google
                               </span>
                             )}
@@ -766,7 +766,7 @@ function GoogleShortsPage() {
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span className={`font-mono text-[11px] font-bold truncate max-w-[280px] select-all ${
-                              isSearchApp ? "text-emerald-400" : "text-indigo-300"
+                              isSearchApp ? "text-emerald-700 dark:text-emerald-400" : "text-indigo-700 dark:text-indigo-300"
                             }`}>
                               {link.google_url}
                             </span>
@@ -798,7 +798,7 @@ function GoogleShortsPage() {
                       {isAdmin && (
                         <td className="p-3.5">
                           <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 font-mono text-[11px] font-medium max-w-[170px] truncate"
+                            className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 font-mono text-[11px] font-medium max-w-[170px] truncate"
                             title={link.user_email || link.user_id}
                           >
                             {link.user_email || (link.user_id ? link.user_id.slice(0, 8) + "…" : "You")}

@@ -804,10 +804,10 @@
     transform: translate3d(0, -10vh, 0) rotate(0deg);
   }
   50% {
-    transform: translate3d(var(--drift, 16px), 45vh, 0) rotate(180deg);
+    transform: translate3d(var(--ice-drift, 16px), 52vh, 0) rotate(180deg);
   }
   100% {
-    transform: translate3d(0, 105vh, 0) rotate(360deg);
+    transform: translate3d(0, 112vh, 0) rotate(360deg);
   }
 }
 
@@ -815,24 +815,27 @@
   0% {
     transform: translate3d(0, -8vh, 0);
   }
+  50% {
+    transform: translate3d(12px, 54vh, 0);
+  }
   100% {
-    transform: translate3d(12px, 105vh, 0);
+    transform: translate3d(-8px, 110vh, 0);
   }
 }
 
 .winter-crystal {
   position: absolute;
-  top: -32px;
+  top: -36px;
   will-change: transform;
   animation: winter-crystal-fall 16s linear infinite;
-  filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.35));
 }
 
 .winter-dot {
   position: absolute;
   top: -16px;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(125, 211, 252, 0.6) 100%);
+  background: radial-gradient(circle, #ffffff 30%, #38bdf8 100%);
+  box-shadow: 0 0 6px rgba(14, 165, 233, 0.55);
   will-change: transform;
   animation: winter-dot-fall 12s linear infinite;
 }
