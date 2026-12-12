@@ -74,7 +74,7 @@ export function AdspxHome() {
 function SiteHeader() {
   return (
     <>
-      <header className="sticky top-0 z-40 relative border-b border-sky-200/70 dark:border-slate-800 glass">
+      <header className="sticky top-0 z-40 border-b border-sky-200/70 dark:border-slate-800 glass">
         <div className="container mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
             <AdspxMark className="h-8 w-8" />
