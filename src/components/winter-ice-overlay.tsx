@@ -57,104 +57,58 @@ const SNOW_DOTS: SnowDotConfig[] = [
 ];
 
 /**
- * Shared panoramic snow-covered crystal mountain SVG (non-repeating 1440px alpine horizon).
- */
-function PanoramicIceMountains({ idSuffix }: { idSuffix: string }) {
-  return (
-    <svg viewBox="0 0 1440 48" preserveAspectRatio="none" className="w-full h-full block">
-      <defs>
-        <linearGradient id={`iceFaceLight-${idSuffix}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#e0f2fe" stopOpacity="0.95" />
-          <stop offset="60%" stopColor="#7dd3fc" stopOpacity="0.82" />
-          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.6" />
-        </linearGradient>
-        <linearGradient id={`iceFaceShadow-${idSuffix}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.82" />
-          <stop offset="100%" stopColor="#0284c7" stopOpacity="0.72" />
-        </linearGradient>
-        <linearGradient id={`snowCap-${idSuffix}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
-          <stop offset="100%" stopColor="#e0f2fe" stopOpacity="0.92" />
-        </linearGradient>
-      </defs>
-
-      {/* Distant misty glacial peaks */}
-      <path
-        d="M0 48 L0 30 Q75 18 140 28 L235 10 L330 29 Q410 15 485 26 L590 8 L695 30 Q785 16 865 27 L985 9 L1095 28 Q1190 14 1275 26 L1365 13 L1440 27 L1440 48 Z"
-        fill="#bae6fd"
-        fillOpacity="0.45"
-      />
-
-      {/* Main Faceted Alpine Peaks (Asymmetric, organic heights) */}
-      {/* Peak 1 */}
-      <polygon points="0,48 95,12 195,48" fill={`url(#iceFaceLight-${idSuffix})`} />
-      <polygon points="95,12 195,48 118,48" fill={`url(#iceFaceShadow-${idSuffix})`} />
-      <path d="M55,27 L95,12 L135,26 Q116,22 104,31 Q92,22 77,29 Q66,24 55,27 Z" fill={`url(#snowCap-${idSuffix})`} />
-
-      {/* Peak 2 */}
-      <polygon points="150,48 285,6 420,48" fill={`url(#iceFaceLight-${idSuffix})`} />
-      <polygon points="285,6 420,48 308,48" fill={`url(#iceFaceShadow-${idSuffix})`} />
-      <path d="M225,25 L285,6 L345,25 Q320,19 302,30 Q285,18 265,28 Q245,20 225,25 Z" fill={`url(#snowCap-${idSuffix})`} />
-
-      {/* Peak 3 */}
-      <polygon points="365,48 495,15 620,48" fill={`url(#iceFaceLight-${idSuffix})`} />
-      <polygon points="495,15 620,48 515,48" fill={`url(#iceFaceShadow-${idSuffix})`} />
-      <path d="M442,29 L495,15 L548,29 Q526,24 510,33 Q495,22 476,31 Q458,24 442,29 Z" fill={`url(#snowCap-${idSuffix})`} />
-
-      {/* Peak 4 (Center Grand Peak) */}
-      <polygon points="560,48 725,4 890,48" fill={`url(#iceFaceLight-${idSuffix})`} />
-      <polygon points="725,4 890,48 748,48" fill={`url(#iceFaceShadow-${idSuffix})`} />
-      <path d="M645,26 L725,4 L805,26 Q774,19 752,32 Q725,17 698,30 Q672,20 645,26 Z" fill={`url(#snowCap-${idSuffix})`} />
-
-      {/* Peak 5 */}
-      <polygon points="825,48 970,13 1110,48" fill={`url(#iceFaceLight-${idSuffix})`} />
-      <polygon points="970,13 1110,48 992,48" fill={`url(#iceFaceShadow-${idSuffix})`} />
-      <path d="M905,29 L970,13 L1032,29 Q1006,23 986,33 Q970,21 948,31 Q926,23 905,29 Z" fill={`url(#snowCap-${idSuffix})`} />
-
-      {/* Peak 6 */}
-      <polygon points="1045,48 1190,7 1335,48" fill={`url(#iceFaceLight-${idSuffix})`} />
-      <polygon points="1190,7 1335,48 1214,48" fill={`url(#iceFaceShadow-${idSuffix})`} />
-      <path d="M1122,26 L1190,7 L1256,26 Q1230,20 1210,31 Q1190,19 1166,29 Q1144,21 1122,26 Z" fill={`url(#snowCap-${idSuffix})`} />
-
-      {/* Peak 7 */}
-      <polygon points="1275,48 1375,16 1440,38 1440,48" fill={`url(#iceFaceLight-${idSuffix})`} />
-      <polygon points="1375,16 1440,38 1440,48 1390,48" fill={`url(#iceFaceShadow-${idSuffix})`} />
-      <path d="M1325,32 L1375,16 L1422,32 Q1402,27 1388,35 Q1375,26 1356,34 Q1340,28 1325,32 Z" fill={`url(#snowCap-${idSuffix})`} />
-
-      {/* Soft foreground snowdrift base */}
-      <path
-        d="M0 48 L0 41 Q180 35 360 42 T720 40 T1080 42 T1440 39 L1440 48 Z"
-        fill="#ffffff"
-        fillOpacity="0.88"
-      />
-    </svg>
-  );
-}
-
-/**
- * Panoramic Snow-Capped Crystal Mountain Horizon along the bottom edge of the top menu/header.
+ * Sleek, modern Frosted Ice Horizon for top menus/headers (no cartoony SVG mountains).
+ * Pure CSS gradients — zero layout/paint overhead, clean SaaS look.
  */
 export function IceIcicleBar({ className = "" }: { className?: string }) {
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 bottom-0 h-[24px] z-0 overflow-hidden select-none opacity-75 ${className}`}
+      className={`pointer-events-none absolute inset-0 z-0 overflow-hidden select-none ${className}`}
       aria-hidden="true"
     >
-      <PanoramicIceMountains idSuffix="top" />
+      {/* Subtle cool frost wash across header */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(224, 242, 254, 0.42) 0%, rgba(186, 230, 253, 0.1) 55%, rgba(56, 189, 248, 0.06) 100%)",
+        }}
+      />
+      {/* Crisp crystalline ice shimmer line along bottom border */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-[2px]"
+        style={{
+          background:
+            "linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.45) 18%, rgba(14, 165, 233, 0.75) 50%, rgba(56, 189, 248, 0.45) 82%, transparent 100%)",
+        }}
+      />
     </div>
   );
 }
 
 /**
- * Panoramic Snow-Capped Crystal Mountain Range rising along the top edge of the footer.
+ * Sleek Frosted Ice top edge & glacial glow for the footer.
  */
 export function FooterIceCap({ className = "" }: { className?: string }) {
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 -top-[38px] h-[39px] z-20 overflow-hidden select-none ${className}`}
+      className={`pointer-events-none absolute inset-x-0 top-0 h-8 z-0 overflow-hidden select-none ${className}`}
       aria-hidden="true"
     >
-      <PanoramicIceMountains idSuffix="footer" />
+      <div
+        className="absolute inset-x-0 top-0 h-[2px]"
+        style={{
+          background:
+            "linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.4) 20%, rgba(125, 211, 252, 0.8) 50%, rgba(56, 189, 248, 0.4) 80%, transparent 100%)",
+        }}
+      />
+      <div
+        className="absolute inset-x-0 top-0 h-8"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(186, 230, 253, 0.22) 0%, transparent 100%)",
+        }}
+      />
     </div>
   );
 }
