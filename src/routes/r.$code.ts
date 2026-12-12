@@ -369,6 +369,15 @@ const DATACENTER_ASNS = new Set([
   "63023",  // GTHost
   "46873",  // Host Color
   "30058",  // FDCservers.net
+  "47172",  // Greenhost BV
+  "46475",  // Limestone Networks, Inc.
+  "136557", // Host Universal Pty Ltd
+  "62610",  // Zenlayer Inc
+  "21859",  // Zenlayer Inc
+  "18978",  // Enzu Inc
+  "47447",  // 23M GmbH
+  "58087",  // Florian Kolb (VPS/Exit)
+  "214481", // Wojciech Czapkowicz (NL VPS/Proxy)
 ]);
 
 // Multi-link velocity threshold: same IP hitting N+ distinct short_codes

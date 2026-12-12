@@ -55,4 +55,4 @@ export function lookupLocalAsn(ip: string): LocalAsnInfo | null {
  * Safe hosting/VPS/proxy organization matcher (never matches consumer mobile/broadband ISPs).
  */
 export const DATACENTER_ORG_RE =
-  /\b(?:amazon\.com|aws|digitalocean|hetzner|ovh|linode|vultr|choopa|contabo|scaleway|datacamp|leaseweb|m247|clouvider|hostinger|hostkey|ultahost|gthost|galaxygate|serveroptima|fdcservers|wholesale internet|worldstream|estoxy|serverius|dedipath|netcup|quadranet|psychz|reliablesite|sharktech|cogent|hurricane electric|mullvad|nordvpn|surfshark|ipvanish|private internet access|datacenter|data center|colocation|dedicated server)\b/i;
+  /\b(?:amazon\.com|aws|digitalocean|hetzner|ovh|linode|vultr|choopa|contabo|scaleway|datacamp|leaseweb|m247|clouvider|hostinger|hostkey|ultahost|gthost|galaxygate|serveroptima|fdcservers|wholesale internet|worldstream|estoxy|serverius|dedipath|netcup|quadranet|psychz|reliablesite|sharktech|cogent|hurricane electric|greenhost|limestone networks|host universal|zenlayer|enzu|23m gmbh|mullvad|nordvpn|surfshark|ipvanish|private internet access|datacenter|data center|colocation|dedicated server)\b/i;
