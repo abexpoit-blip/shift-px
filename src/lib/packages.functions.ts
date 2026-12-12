@@ -70,6 +70,27 @@ export const CANONICAL_PACKAGES: Package[] = [
     sort_order: 0,
   },
   {
+    id: "pkg-1w",
+    slug: "premium_1w",
+    name: "Premium — 1 Week",
+    price_monthly: 5,
+    price_usd: 5,
+    duration_months: 0,
+    link_limit: 10,
+    click_quota: null,
+    is_premium: true,
+    can_withdraw: false,
+    features: [
+      "7 Days Full Premium Access",
+      "10 Short Links / day limit",
+      "Unlimited traffic & Tier-1 fast routing",
+      "Full Facebook & Meta Ad Review Cloaking",
+      "Geo-Targeting & Multi-Offer A/B Rotation",
+      "Dynamic SubID & UTM tracking forwarding",
+    ],
+    sort_order: 1,
+  },
+  {
     id: "pkg-1m",
     slug: "premium_1m",
     name: "Premium — 1 Month",
@@ -224,7 +245,7 @@ export async function fulfillUpgradeOrder(
     }
   }
 
-  // Determine months and link_limit based on plan
+  // Determine duration (7 days for weekly, otherwise months) and link_limit based on plan
   let months = 1;
   let linkLimit = 10;
   if (req.package_slug === "premium_12m") {
@@ -235,6 +256,9 @@ export async function fulfillUpgradeOrder(
     linkLimit = 50;
   } else if (req.package_slug === "premium_1m") {
     months = 1;
+    linkLimit = 10;
+  } else if (req.package_slug === "premium_1w") {
+    months = 0;
     linkLimit = 10;
   }
 
@@ -260,7 +284,11 @@ export async function fulfillUpgradeOrder(
 
   const currentExpiry = currentProfile?.premium_until ? new Date(currentProfile.premium_until) : new Date();
   const baseDate = currentExpiry > new Date() ? currentExpiry : new Date();
-  const newExpiry = new Date(baseDate.setMonth(baseDate.getMonth() + months)).toISOString();
+  const newExpiry = (
+    req.package_slug === "premium_1w"
+      ? new Date(baseDate.getTime() + 7 * 24 * 60 * 60 * 1000)
+      : new Date(baseDate.setMonth(baseDate.getMonth() + months))
+  ).toISOString();
 
   // Update profile
   await db
@@ -362,7 +390,7 @@ export const getMyPlanStatus = createServerFn({ method: "GET" })
     if (isPremiumActive) {
       if (effectivePlanSlug === "premium_12m") linkLimit = 100;
       else if (effectivePlanSlug === "premium_6m") linkLimit = 50;
-      else if (effectivePlanSlug === "premium_1m") linkLimit = 10;
+      else if (effectivePlanSlug === "premium_1m" || effectivePlanSlug === "premium_1w") linkLimit = 10;
       else linkLimit = Number((profile as any).link_limit) || 10;
     }
 
@@ -388,8 +416,10 @@ export const getMyPlanStatus = createServerFn({ method: "GET" })
               ? "Premium — 6 Months"
               : r.package_slug === "premium_1m"
                 ? "Premium — 1 Month"
-                : "Subscription Plan",
-        amount_usd: Number(r.amount ?? (r.package_slug === "premium_12m" ? 100 : r.package_slug === "premium_6m" ? 60 : 10)),
+                : r.package_slug === "premium_1w"
+                  ? "Premium — 1 Week"
+                  : "Subscription Plan",
+        amount_usd: Number(r.amount ?? (r.package_slug === "premium_12m" ? 100 : r.package_slug === "premium_6m" ? 60 : r.package_slug === "premium_1w" ? 5 : 10)),
         status: r.status,
         tx_hash: r.tx_hash || null,
         crypto_currency: r.crypto_currency || "LTC",
@@ -423,7 +453,7 @@ export const createUpgradeRequest = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z
       .object({
-        package_slug: z.enum(["premium_1m", "premium_6m", "premium_12m"]),
+        package_slug: z.enum(["premium_1w", "premium_1m", "premium_6m", "premium_12m"]),
         crypto_currency: z.string().default("LTC"),
         promo_code: z.string().trim().max(50).optional(),
       })
@@ -441,22 +471,34 @@ export const createUpgradeRequest = createServerFn({ method: "POST" })
       .eq("is_active", true)
       .maybeSingle();
 
-    const fallbackPrice = data.package_slug === "premium_12m" ? 100 : data.package_slug === "premium_6m" ? 60 : 10;
+    const fallbackPrice =
+      data.package_slug === "premium_12m"
+        ? 100
+        : data.package_slug === "premium_6m"
+          ? 60
+          : data.package_slug === "premium_1w"
+            ? 5
+            : 10;
     const fallbackName =
       data.package_slug === "premium_12m"
         ? "Premium — 12 Months"
         : data.package_slug === "premium_6m"
           ? "Premium — 6 Months"
-          : "Premium — 1 Month";
+          : data.package_slug === "premium_1w"
+            ? "Premium — 1 Week"
+            : "Premium — 1 Month";
     const priceUsd = Number(pkg?.price_usd ?? fallbackPrice);
     const packageName = pkg?.name ?? fallbackName;
 
-    // Validate promo code if provided
+    // Validate promo code if provided (blocked on Weekly and Monthly — already lowest price)
     let discountPercent = 0;
     let discountAmountUsd = 0;
     let appliedPromoCode: string | null = null;
 
     if (data.promo_code && data.promo_code.trim()) {
+      if (data.package_slug === "premium_1w" || data.package_slug === "premium_1m") {
+        throw new Error("Already lowest price — coupons cannot be used on Weekly or Monthly packages.");
+      }
       const codeUpper = data.promo_code.trim().toUpperCase();
       const { data: promoRows } = await db
         .from("broadcasts")
@@ -769,7 +811,7 @@ export const adminActivatePremium = createServerFn({ method: "POST" })
     z
       .object({
         user_id: z.string().uuid(),
-        package_slug: z.enum(["premium_1m", "premium_6m", "premium_12m"]),
+        package_slug: z.enum(["premium_1w", "premium_1m", "premium_6m", "premium_12m"]),
         upgrade_request_id: z.string().uuid().optional(),
       })
       .parse(data),
@@ -789,7 +831,11 @@ export const adminActivatePremium = createServerFn({ method: "POST" })
 
     const currentExpiry = currentProfile?.premium_until ? new Date(currentProfile.premium_until) : new Date();
     const baseDate = currentExpiry > new Date() ? currentExpiry : new Date();
-    const newExpiry = new Date(baseDate.setMonth(baseDate.getMonth() + months)).toISOString();
+    const newExpiry = (
+      data.package_slug === "premium_1w"
+        ? new Date(baseDate.getTime() + 7 * 24 * 60 * 60 * 1000)
+        : new Date(baseDate.setMonth(baseDate.getMonth() + months))
+    ).toISOString();
     const nowIso = new Date().toISOString();
 
     const { error } = await db

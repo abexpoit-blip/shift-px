@@ -200,7 +200,7 @@ function RootComponent() {
       <CartProvider>
         <AuthSync />
         <Outlet />
-        <Toaster richColors position="top-right" />
+        <Toaster richColors position="top-right" offset={68} style={{ zIndex: 99999 }} />
       </CartProvider>
     </QueryClientProvider>
   );

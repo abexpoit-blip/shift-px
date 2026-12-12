@@ -106,9 +106,13 @@ export function BroadcastBell() {
   const updateCoords = () => {
     if (buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
+      // Dropdown uses `position: fixed`, so use viewport coordinates (never add scrollY)
+      const clampedTop = Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - 200));
+      const rawRight = window.innerWidth - rect.right;
+      const clampedRight = Math.max(12, Math.min(rawRight, Math.max(12, window.innerWidth - 392)));
       setCoords({
-        top: rect.bottom + window.scrollY,
-        right: window.innerWidth - rect.right,
+        top: clampedTop,
+        right: clampedRight,
       });
     }
   };
@@ -184,11 +188,11 @@ export function BroadcastBell() {
           <div
             ref={dropdownRef}
             style={{
-              top: `${coords.top + 8}px`,
+              top: `${coords.top}px`,
               // On desktop we use calculated right, on mobile we use inset-x-4 via class
               right: window.innerWidth >= 640 ? `${coords.right}px` : undefined,
             }}
-            className="fixed z-[9999] inset-x-4 sm:inset-auto sm:w-[380px] min-h-[120px] max-h-[calc(100vh-100px)] sm:max-h-[520px] rounded-3xl bg-white border border-[#FFEDD5] shadow-[0_20px_60px_-15px_rgba(255,126,95,0.3)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-300"
+            className="fixed z-[99999] inset-x-4 sm:inset-auto sm:w-[380px] min-h-[120px] max-h-[calc(100vh-100px)] sm:max-h-[520px] rounded-3xl bg-white border border-[#FFEDD5] shadow-[0_20px_60px_-15px_rgba(255,126,95,0.3)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-300"
           >
             {/* Header */}
             <div className="relative px-5 py-4 bg-gradient-to-r from-[#FFF9F5] to-[#FFEDD5]/40 border-b border-[#FFEDD5] flex items-center justify-between">

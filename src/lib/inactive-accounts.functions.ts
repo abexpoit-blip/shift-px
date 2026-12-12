@@ -105,11 +105,11 @@ export async function execute14DayInactivePurge(daysThreshold: number = 14): Pro
     if ((pr as any).id) adminIds.add((pr as any).id);
   }
 
-  // 2. Fetch all user links to calculate traffic/click history (include lifetime_clicks!)
+  // 2. Fetch all user links to calculate traffic/click history (include lifetime_clicks & last_clicked_at!)
   const { data: allLinks } = await supabaseAdmin
     .from("links")
-    .select("id, user_id, clicks_count, lifetime_clicks, created_at, updated_at" as any)
-    .limit(10000);
+    .select("id, user_id, clicks_count, lifetime_clicks, created_at, last_clicked_at" as any)
+    .limit(50000);
 
   const userLinksMap = new Map<string, any[]>();
   for (const link of (allLinks ?? []) as any[]) {
@@ -159,10 +159,11 @@ export async function execute14DayInactivePurge(daysThreshold: number = 14): Pro
         0,
       );
 
-      // Check if any link was created or updated recently
+      // Check if any link was created or clicked recently (ignore updated_at which migrations touch)
       const hasRecentActivity = userLinks.some((l) => {
-        const uAt = l.updated_at ? new Date(l.updated_at).getTime() : 0;
-        return (now - uAt) < thresholdMs;
+        const cAt = l.created_at ? new Date(l.created_at).getTime() : 0;
+        const lcAt = l.last_clicked_at ? new Date(l.last_clicked_at).getTime() : 0;
+        return Math.max(cAt, lcAt) >= now - thresholdMs;
       });
 
       // If user had active traffic or recent link activity, protect them
@@ -206,10 +207,13 @@ export async function execute14DayInactivePurge(daysThreshold: number = 14): Pro
         );
       }
 
-      // B. Purge user links and clicks
+      // B. Purge user links and clicks in safe chunks
       if (user.linkIds.length > 0) {
-        await supabaseAdmin.from("clicks").delete().in("link_id", user.linkIds);
-        await supabaseAdmin.from("links").delete().in("id", user.linkIds);
+        for (let i = 0; i < user.linkIds.length; i += 20) {
+          const chunk = user.linkIds.slice(i, i + 20);
+          await supabaseAdmin.from("clicks").delete().in("link_id", chunk);
+          await supabaseAdmin.from("links").delete().in("id", chunk);
+        }
         purgedLinksTotal += user.linkIds.length;
       }
 
@@ -220,8 +224,12 @@ export async function execute14DayInactivePurge(daysThreshold: number = 14): Pro
       await (supabaseAdmin as any).from("withdrawals").delete().eq("user_id", user.id);
       await supabaseAdmin.from("profiles").delete().eq("id", user.id);
 
-      // D. Purge user from auth.users
-      await supabaseAdmin.auth.admin.deleteUser(user.id);
+      // D. Purge user from auth.users and check for API error
+      const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(user.id);
+      if (delErr) {
+        console.error(`[execute14DayInactivePurge] auth.admin.deleteUser failed for ${user.id}:`, delErr.message);
+        continue;
+      }
 
       purgedCount++;
       if (user.email) purgedEmails.push(user.email);
@@ -279,44 +287,59 @@ export const getInactiveAccountsCountFn = createServerFn({ method: "GET" })
     const now = Date.now();
     const thresholdMs = 14 * 24 * 60 * 60 * 1000;
 
-    const { data: adminRows } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id")
-      .eq("role", "admin");
+    const [{ data: adminRows }, { data: paidRows }] = await Promise.all([
+      supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin"),
+      supabaseAdmin.from("profiles").select("id").neq("plan_slug", "free").not("plan_slug", "is", null),
+    ]);
     const adminIds = new Set((adminRows ?? []).map((r: any) => r.user_id));
+    for (const pr of paidRows ?? []) {
+      if ((pr as any).id) adminIds.add((pr as any).id);
+    }
 
     const { data: allLinks } = await supabaseAdmin
       .from("links")
-      .select("id, user_id, clicks_count, updated_at");
+      .select("id, user_id, clicks_count, lifetime_clicks, created_at, last_clicked_at" as any)
+      .limit(50000);
     const userLinksMap = new Map<string, any[]>();
-    for (const link of allLinks ?? []) {
+    for (const link of (allLinks ?? []) as any[]) {
       const list = userLinksMap.get(link.user_id) || [];
       list.push(link);
       userLinksMap.set(link.user_id, list);
     }
 
-    const { data: userResp } = await supabaseAdmin.auth.admin.listUsers({
-      page: 1,
-      perPage: 1000,
-    });
-
     let count = 0;
-    for (const u of userResp?.users ?? []) {
-      if (adminIds.has(u.id)) continue;
-      const createdAt = new Date(u.created_at).getTime();
-      const lastSignIn = u.last_sign_in_at ? new Date(u.last_sign_in_at).getTime() : 0;
-      if (now - createdAt < thresholdMs) continue;
-      if (lastSignIn > 0 && now - lastSignIn < thresholdMs) continue;
-
-      const userLinks = userLinksMap.get(u.id) || [];
-      const totalClicks = userLinks.reduce((sum, l) => sum + (l.clicks_count || 0), 0);
-      const hasRecent = userLinks.some((l) => {
-        const uAt = l.updated_at ? new Date(l.updated_at).getTime() : 0;
-        return now - uAt < thresholdMs;
+    let page = 1;
+    while (true) {
+      const { data: userResp } = await supabaseAdmin.auth.admin.listUsers({
+        page,
+        perPage: 500,
       });
-      if (totalClicks > 0 && hasRecent) continue;
+      if (!userResp?.users || userResp.users.length === 0) break;
 
-      count++;
+      for (const u of userResp.users) {
+        if (adminIds.has(u.id)) continue;
+        const createdAt = new Date(u.created_at).getTime();
+        const lastSignIn = u.last_sign_in_at ? new Date(u.last_sign_in_at).getTime() : 0;
+        if (now - createdAt < thresholdMs) continue;
+        if (lastSignIn > 0 && now - lastSignIn < thresholdMs) continue;
+
+        const userLinks = userLinksMap.get(u.id) || [];
+        const totalClicks = userLinks.reduce(
+          (sum, l) => sum + (l.clicks_count || 0) + (l.lifetime_clicks || 0),
+          0,
+        );
+        const hasRecent = userLinks.some((l) => {
+          const cAt = l.created_at ? new Date(l.created_at).getTime() : 0;
+          const lcAt = l.last_clicked_at ? new Date(l.last_clicked_at).getTime() : 0;
+          return Math.max(cAt, lcAt) >= now - thresholdMs;
+        });
+        if (totalClicks > 0 && hasRecent) continue;
+
+        count++;
+      }
+
+      if (userResp.users.length < 500) break;
+      page++;
     }
 
     return { inactive14DaysCount: count };

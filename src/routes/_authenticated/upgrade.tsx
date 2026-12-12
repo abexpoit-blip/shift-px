@@ -80,6 +80,7 @@ function PlanCard({
   const isYearly = pkg.slug === "premium_12m";
   const is6M = pkg.slug === "premium_6m";
   const is1M = pkg.slug === "premium_1m";
+  const is1W = pkg.slug === "premium_1w";
   const isFree = pkg.slug === "free";
 
   return (
@@ -114,6 +115,14 @@ function PlanCard({
         <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap">
           <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-purple-500 to-indigo-600 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-lg">
             <Flame className="h-3 w-3 fill-current" /> MOST POPULAR
+          </span>
+        </div>
+      )}
+
+      {is1W && (
+        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-sky-500 to-cyan-600 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-lg">
+            <Zap className="h-3 w-3" /> STARTER WEEKLY · $5
           </span>
         </div>
       )}
@@ -162,7 +171,7 @@ function PlanCard({
             <div>
               <h3 className="font-extrabold text-lg text-foreground tracking-tight leading-tight">{pkg.name}</h3>
               <p className="text-[11px] text-muted-foreground">
-                {isFree ? "Starter Tier" : is1M ? "1 Month Access" : `${pkg.duration_months} Months Access`}
+                {isFree ? "Starter Tier" : is1W ? "7 Days Access" : is1M ? "1 Month Access" : `${pkg.duration_months} Months Access`}
               </p
             ></div>
           </div>
@@ -178,6 +187,16 @@ function PlanCard({
               </div>
               <p className="text-[11px] font-semibold text-muted-foreground">
                 Standard basic cloaking
+              </p>
+            </div>
+          ) : is1W ? (
+            <div className="space-y-0.5">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-3xl sm:text-4xl font-black tracking-tight text-foreground">$5</span>
+                <span className="text-xs font-semibold text-muted-foreground">/ 7 days</span>
+              </div>
+              <p className="text-[11px] font-bold text-sky-600">
+                Quick 7-day full premium pass
               </p>
             </div>
           ) : is1M ? (
@@ -558,7 +577,7 @@ function UpgradePage() {
   const upgradeFn = useServerFn(createUpgradeRequest);
   const validatePromoFn = useServerFn(validatePromoCode);
 
-  const [selectedSlug, setSelectedSlug] = useState<"premium_1m" | "premium_6m" | "premium_12m">("premium_1m");
+  const [selectedSlug, setSelectedSlug] = useState<"premium_1w" | "premium_1m" | "premium_6m" | "premium_12m">("premium_1m");
   const [invoiceResult, setInvoiceResult] = useState<any>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
@@ -595,10 +614,17 @@ function UpgradePage() {
     },
   });
 
-  // When changing package, re-sync the discount amount
+  const isLowestPricePlan = selectedSlug === "premium_1w" || selectedSlug === "premium_1m";
+
+  // When changing package, clear promo on Weekly/Monthly or re-sync the discount amount
   useEffect(() => {
+    if (appliedPromo && isLowestPricePlan) {
+      setAppliedPromo(null);
+      toast.warning("Already lowest price — coupons are not applicable on Weekly and Monthly packages.");
+      return;
+    }
     if (appliedPromo) {
-      const basePrice = selectedSlug === "premium_12m" ? 100 : selectedSlug === "premium_6m" ? 60 : 10;
+      const basePrice = selectedSlug === "premium_12m" ? 100 : selectedSlug === "premium_6m" ? 60 : selectedSlug === "premium_1w" ? 5 : 10;
       const discount = Number(((basePrice * appliedPromo.discount_percent) / 100).toFixed(2));
       const finalPrice = Math.max(0, Number((basePrice - discount).toFixed(2)));
       setAppliedPromo((prev) =>
@@ -611,9 +637,9 @@ function UpgradePage() {
           : null,
       );
     }
-  }, [selectedSlug]);
+  }, [selectedSlug, isLowestPricePlan]);
 
-  const basePriceUsd = selectedSlug === "premium_12m" ? 100 : selectedSlug === "premium_6m" ? 60 : 10;
+  const basePriceUsd = selectedSlug === "premium_12m" ? 100 : selectedSlug === "premium_6m" ? 60 : selectedSlug === "premium_1w" ? 5 : 10;
   const finalPriceUsd = appliedPromo ? appliedPromo.final_price_usd : basePriceUsd;
 
   const upgrade = useMutation({
@@ -743,14 +769,14 @@ function UpgradePage() {
               <Loader2 className="h-10 w-10 animate-spin text-primary" />
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pt-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5 pt-4">
               {packages.map((pkg) => (
                 <PlanCard
                   key={pkg.slug}
                   pkg={pkg}
                   isCurrent={status?.planSlug === pkg.slug}
                   selected={selectedSlug === pkg.slug}
-                  onSelect={() => setSelectedSlug(pkg.slug as "premium_1m" | "premium_6m" | "premium_12m")}
+                  onSelect={() => setSelectedSlug(pkg.slug as "premium_1w" | "premium_1m" | "premium_6m" | "premium_12m")}
                 />
               ))}
             </div>
@@ -767,7 +793,13 @@ function UpgradePage() {
               <p className="text-xs text-muted-foreground mt-0.5">
                 Selected Plan:{" "}
                 <strong className="text-foreground">
-                  {selectedSlug === "premium_12m" ? "Premium — 12 Months" : selectedSlug === "premium_6m" ? "Premium — 6 Months" : "Premium — 1 Month ($10)"}
+                  {selectedSlug === "premium_12m"
+                    ? "Premium — 12 Months ($100)"
+                    : selectedSlug === "premium_6m"
+                      ? "Premium — 6 Months ($60)"
+                      : selectedSlug === "premium_1w"
+                        ? "Premium — 1 Week ($5)"
+                        : "Premium — 1 Month ($10)"}
                 </strong>
               </p>
             </div>
@@ -810,7 +842,12 @@ function UpgradePage() {
               )}
             </div>
 
-            {!appliedPromo ? (
+            {isLowestPricePlan ? (
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-200 flex items-center gap-2">
+                <Tag className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>Already lowest price — coupons are not applicable on Weekly ($5) and Monthly ($10) packages.</span>
+              </div>
+            ) : !appliedPromo ? (
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
                   <input

@@ -75,11 +75,14 @@ export const validatePromoCode = createServerFn({ method: "POST" })
     z
       .object({
         code: z.string().trim().min(1).max(50),
-        package_slug: z.enum(["premium_1m", "premium_6m", "premium_12m"]),
+        package_slug: z.enum(["premium_1w", "premium_1m", "premium_6m", "premium_12m"]),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
+    if (data.package_slug === "premium_1w" || data.package_slug === "premium_1m") {
+      throw new Error("Already lowest price — coupons cannot be used on Weekly or Monthly packages.");
+    }
     const rawCode = data.code.trim().toUpperCase();
     const supabaseAdmin = await getSupabaseAdmin();
 
