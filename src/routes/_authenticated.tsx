@@ -10,6 +10,7 @@ import { ImpersonationBanner } from "@/components/impersonation-banner";
 import { BroadcastLoginPopup } from "@/components/broadcast-login-popup";
 import { SecurityWarningPopup } from "@/components/security-warning-popup";
 import { WinterIceOverlay } from "@/components/winter-ice-overlay";
+import { ChristmasAnniversaryPopup } from "@/components/christmas-anniversary-promo";
 
 export const Route = createFileRoute("/_authenticated")({
   head: () => ({
@@ -254,6 +255,7 @@ function AuthenticatedLayout() {
   return (
     <AppShell>
       <WinterIceOverlay />
+      <ChristmasAnniversaryPopup mode="app" />
       <ImpersonationBanner />
       <Outlet />
       <BroadcastLoginPopup />

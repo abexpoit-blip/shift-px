@@ -19,6 +19,7 @@ import {
   type Package
 } from "@/lib/packages.functions";
 import { validatePromoCode } from "@/lib/promo-codes.functions";
+import { ChristmasAnniversaryBanner } from "@/components/christmas-anniversary-promo";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/upgrade")({
@@ -614,6 +615,22 @@ function UpgradePage() {
     },
   });
 
+  // Auto-apply ?promo=SANTA2026 from banner/popup CTA onto Yearly plan
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const urlPromo = params.get("promo")?.trim().toUpperCase();
+    if (urlPromo === "SANTA2026") {
+      setSelectedSlug("premium_12m");
+      setPromoInput("SANTA2026");
+      validatePromoFn({ data: { code: "SANTA2026", package_slug: "premium_12m" } })
+        .then((res) => {
+          setAppliedPromo(res);
+        })
+        .catch(() => {});
+    }
+  }, []);
+
   const isLowestPricePlan = selectedSlug === "premium_1w" || selectedSlug === "premium_1m";
 
   // When changing package, clear promo on Weekly/Monthly or re-sync the discount amount
@@ -692,6 +709,9 @@ function UpgradePage() {
             Create unlimited short links, enjoy zero-loss redirection, bypass Facebook ad review checks with stealth cloaking, and unlock instant crypto cashouts.
           </p>
         </header>
+
+        {/* Christmas Day 2026 & 2nd Anniversary Banner */}
+        <ChristmasAnniversaryBanner mode="app" />
 
         {/* Active Premium Banner */}
         {isPremium && (

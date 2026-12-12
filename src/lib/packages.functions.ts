@@ -513,7 +513,7 @@ export const createUpgradeRequest = createServerFn({ method: "POST" })
         try {
           promoPayload = typeof promoRow.body === "string" ? JSON.parse(promoRow.body) : promoRow.body;
         } catch {}
-      } else if (codeUpper === "BASIC50") {
+      } else if (codeUpper === "BASIC50" || codeUpper === "SANTA2026") {
         promoPayload = { discount_percent: 50, is_active: true };
       }
 

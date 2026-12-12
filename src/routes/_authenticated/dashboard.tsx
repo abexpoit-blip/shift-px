@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { ChristmasAnniversaryBanner } from "@/components/christmas-anniversary-promo";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -201,6 +202,7 @@ function DashboardPage() {
 
       <div className="relative max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         {/* ── HERO HEADER ─────────────────────────── */}
+        <ChristmasAnniversaryBanner mode="app" />
         <header className="anim-rise flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/8 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">

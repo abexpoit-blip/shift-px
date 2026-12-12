@@ -19,6 +19,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { AdspxMark } from "@/components/AdspxLogo";
+import { IceIcicleBar } from "@/components/winter-ice-overlay";
 import { TopBar } from "@/components/TopBar";
 import { SupportButton } from "@/components/SupportButton";
 import { supabase } from "@/integrations/supabase/client";
@@ -157,7 +158,7 @@ function AppSidebar({
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="border-b">
+      <SidebarHeader className="relative border-b border-sky-100 dark:border-slate-800">
         <Link
           to="/dashboard"
           className={
@@ -174,6 +175,7 @@ function AppSidebar({
             </span>
           )}
         </Link>
+        <IceIcicleBar />
       </SidebarHeader>
 
       <SidebarContent>

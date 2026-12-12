@@ -22,12 +22,14 @@ import {
 import { AdspxMark } from "@/components/AdspxLogo";
 import { makeRecentPayout } from "@/lib/publishers";
 import { PARTNER_LOGOS } from "@/components/BrandLogos";
-import { WinterIceOverlay } from "@/components/winter-ice-overlay";
+import { WinterIceOverlay, IceIcicleBar, FooterIceCap } from "@/components/winter-ice-overlay";
+import { ChristmasAnniversaryBanner, ChristmasAnniversaryPopup } from "@/components/christmas-anniversary-promo";
 
 export function AdspxHome() {
   return (
     <div className="min-h-screen bg-background text-foreground relative">
       <WinterIceOverlay />
+      <ChristmasAnniversaryPopup mode="home" />
       {/* Premium ambient background — layered gradients + soft orbs */}
       <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         {/* Warm cream base wash */}
@@ -71,49 +73,55 @@ export function AdspxHome() {
 /* ─────────────────────────────────────────────── HEADER */
 function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 glass">
-      <div className="container mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5">
-          <AdspxMark className="h-8 w-8" />
-          <span className="font-display font-bold text-lg tracking-tight">
-            Ads<span className="text-gradient">Px</span>
-          </span>
-          <span className="ml-2 hidden md:inline rounded-full bg-accent px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-accent-foreground">
-            Earn
-          </span>
-        </Link>
-        <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground">
-          <a href="#how" className="hover:text-foreground transition-colors">
-            How it works
-          </a>
-          <a href="#calculator" className="hover:text-foreground transition-colors">
-            Calculator
-          </a>
-          <a href="/statistics" className="hover:text-foreground transition-colors">
-            Statistics
-          </a>
-          <a href="/leaderboard" className="hover:text-foreground transition-colors">
-            Leaderboard
-          </a>
-          <a href="#payouts" className="hover:text-foreground transition-colors">
-            Payouts
-          </a>
-          <a href="#faq" className="hover:text-foreground transition-colors">
-            FAQ
-          </a>
-        </nav>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/login">Sign in</Link>
-          </Button>
-          <Button size="sm" className="btn-premium rounded-lg" asChild>
-            <Link to="/signup">
-              Start earning <ArrowRight className="ml-1 h-4 w-4" />
-            </Link>
-          </Button>
+    <>
+      <header className="sticky top-0 z-40 relative border-b border-sky-200/70 dark:border-slate-800 glass">
+        <div className="container mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5">
+            <AdspxMark className="h-8 w-8" />
+            <span className="font-display font-bold text-lg tracking-tight">
+              Ads<span className="text-gradient">Px</span>
+            </span>
+            <span className="ml-2 hidden md:inline rounded-full bg-accent px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-accent-foreground">
+              🎂 2 Years
+            </span>
+          </Link>
+          <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground">
+            <a href="#how" className="hover:text-foreground transition-colors">
+              How it works
+            </a>
+            <a href="#calculator" className="hover:text-foreground transition-colors">
+              Calculator
+            </a>
+            <a href="/statistics" className="hover:text-foreground transition-colors">
+              Statistics
+            </a>
+            <a href="/leaderboard" className="hover:text-foreground transition-colors">
+              Leaderboard
+            </a>
+            <a href="#payouts" className="hover:text-foreground transition-colors">
+              Payouts
+            </a>
+            <a href="#faq" className="hover:text-foreground transition-colors">
+              FAQ
+            </a>
+          </nav>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/login">Sign in</Link>
+            </Button>
+            <Button size="sm" className="btn-premium rounded-lg" asChild>
+              <Link to="/signup">
+                Start earning <ArrowRight className="ml-1 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
+        <IceIcicleBar />
+      </header>
+      <div className="relative z-10 container mx-auto px-4 sm:px-6 pt-5">
+        <ChristmasAnniversaryBanner mode="home" />
       </div>
-    </header>
+    </>
   );
 }
 
@@ -1007,7 +1015,8 @@ function FinalCta() {
 /* ─────────────────────────────────────────────── FOOTER */
 function SiteFooter() {
   return (
-    <footer className="border-t border-border/60 bg-card/30">
+    <footer className="relative border-t border-sky-200/70 dark:border-slate-800 bg-card/30">
+      <FooterIceCap />
       <div className="container mx-auto px-6 py-12">
         <div className="grid md:grid-cols-4 gap-8 mb-10">
           <div>

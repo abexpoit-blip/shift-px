@@ -14,7 +14,7 @@ export type PromoCode = {
   created_at: string;
 };
 
-// Default fallback promo code that is always valid
+// Default fallback promo codes that are always valid (6-Month & Yearly only)
 export const DEFAULT_PROMO_CODE: PromoCode = {
   id: "promo-basic50-default",
   code: "BASIC50",
@@ -22,7 +22,19 @@ export const DEFAULT_PROMO_CODE: PromoCode = {
   valid_until: null,
   max_uses: null,
   times_used: 0,
-  description: "Special 50% discount on all Premium upgrade packages",
+  description: "Special 50% discount on 6-Month & Yearly Premium packages",
+  is_active: true,
+  created_at: new Date().toISOString(),
+};
+
+export const SANTA_2026_PROMO_CODE: PromoCode = {
+  id: "promo-santa2026-default",
+  code: "SANTA2026",
+  discount_percent: 50,
+  valid_until: null,
+  max_uses: null,
+  times_used: 0,
+  description: "Christmas Day 2026 & AdsPx 2nd Anniversary — 50% OFF 6-Month & Yearly Plans",
   is_active: true,
   created_at: new Date().toISOString(),
 };
@@ -99,9 +111,11 @@ export const validatePromoCode = createServerFn({ method: "POST" })
       promo = parsePromoRecord(rows[0]);
     }
 
-    // If not found in DB but matches canonical BASIC50, use default fallback
+    // If not found in DB but matches canonical BASIC50 or SANTA2026, use default fallback
     if (!promo && rawCode === "BASIC50") {
       promo = DEFAULT_PROMO_CODE;
+    } else if (!promo && rawCode === "SANTA2026") {
+      promo = SANTA_2026_PROMO_CODE;
     }
 
     if (!promo) {

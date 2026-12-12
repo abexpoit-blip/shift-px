@@ -2,6 +2,8 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { IceIcicleBar } from "@/components/winter-ice-overlay";
+import { openChristmasAnniversaryPopup } from "@/components/christmas-anniversary-promo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -170,12 +172,14 @@ export function TopBar({
             <span className="font-medium tracking-tight">{title}</span>
           </div>
         )}
-        <span
-          title="AdsPx has been running for 1 year — thank you!"
-          className="hidden md:inline-flex items-center gap-1 rounded-full border border-primary/30 bg-gradient-to-r from-amber-500/10 via-primary/10 to-fuchsia-500/10 px-2 py-0.5 text-[11px] font-semibold text-primary shadow-sm"
+        <button
+          type="button"
+          onClick={openChristmasAnniversaryPopup}
+          title="AdsPx 2nd Year Anniversary & Christmas 2026 Offer — click for SANTA2026!"
+          className="hidden md:inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-gradient-to-r from-rose-500/15 via-amber-500/15 to-emerald-500/15 hover:brightness-110 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 shadow-sm transition cursor-pointer"
         >
-          🎂 1 Year
-        </span>
+          🎂 2 Years
+        </button>
 
         <button
           type="button"
@@ -326,6 +330,7 @@ export function TopBar({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        <IceIcicleBar />
       </header>
 
       <CommandDialog open={cmdOpen} onOpenChange={setCmdOpen}>
