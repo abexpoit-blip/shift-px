@@ -163,7 +163,7 @@ export function TopBar({
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-sky-100 bg-white/95 dark:bg-slate-950/95 dark:border-slate-800 backdrop-blur-xl px-3 sm:px-4 py-2.5 shadow-[0_1px_3px_rgba(2,132,199,0.05)]">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-sky-100 bg-white/95 dark:bg-slate-950/95 dark:border-slate-800 px-3 sm:px-4 py-2.5 shadow-[0_1px_3px_rgba(2,132,199,0.05)]">
         <SidebarTrigger />
         {title && (
           <div className="hidden sm:flex items-center text-sm">
