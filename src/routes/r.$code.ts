@@ -19,7 +19,16 @@ import {
   type CloakingRule,
   type ReferrerRule,
 } from "@/lib/bot-detect";
-import { redisLPushBuffer, redisRPopBatch, redisSAddWithTTL, redisSet } from "@/lib/redis-cache.server";
+import {
+  redisLPushBuffer,
+  redisRPopBatch,
+  redisSAddWithTTL,
+  redisSet,
+  redisIsAutoBlocked,
+  redisAutoBlockIp,
+  redisRecordBotSignalForAsn,
+  redisRecordHumanAsn,
+} from "@/lib/redis-cache.server";
 import { pickSafePage, pickSafePageUrl, safeFallbackFor } from "@/lib/safe-page-pool";
 import { DEFAULT_SHORT_ORIGIN } from "@/lib/short-domains";
 import { resolveDestination } from "@/lib/destination-rotation";
@@ -1259,6 +1268,8 @@ async function contentBridge(
   _isKnownHumanUser = false,
   requireInteraction = false,
   ua = "",
+  ip = "",
+  asn = "",
 ) {
   const safe = sanitizeRedirectTarget(target);
   const isMobUa = /mobile|android|iphone|ipad/i.test(ua);
@@ -1270,6 +1281,8 @@ async function contentBridge(
       uaPrefix: ua.slice(0, 64),
       mob: isMobUa,
       setCookie: setHumanCookie,
+      ip,
+      asn,
     },
     45_000,
   );
@@ -3130,6 +3143,18 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     /fban|fbav|fb_iab|fbios|fbss|instagram|messenger|musical_ly|trill_|tiktok|line\/|kakaotalk|whatsapp|snapchat|twitter|pinterest/i.test(
       uaLowFb,
     );
+  if (!isBot && !knownHuman && !isInAppBrowserUa && (ip || resolvedAsn)) {
+    const autoHit = await redisIsAutoBlocked(ip, resolvedAsn || "");
+    if (autoHit === "ip") {
+      isBot = true;
+      isFbBot = true;
+      reason = "auto-ip";
+    } else if (autoHit === "asn") {
+      isBot = true;
+      isFbBot = true;
+      reason = `auto-asn:${resolvedAsn}`;
+    }
+  }
   if (!isBot && !knownHuman && ip && !isInAppBrowserUa) {
     try {
       const uaBucket =
@@ -3411,6 +3436,17 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   let abVariantLabel: string | null = null;
 
   if (isBot) {
+    // Self-learning auto-ban: teach Redis about confirmed scanner/bot IPs & ASNs automatically
+    if (
+      !isInAppBrowserUa &&
+      reason &&
+      /^(?:headless|fb-ua:bare-fban|sandbox-ua|scanner-ua|linux-sandbox|fb-internal-reviewer|signals:|dc-asn:|dc-org:|fb-asn:)/i.test(
+        reason,
+      )
+    ) {
+      if (ip) redisAutoBlockIp(ip, reason);
+      if (resolvedAsn) redisRecordBotSignalForAsn(resolvedAsn);
+    }
     // USER-OWNED SAFE PAGE — highest priority. If the owner supplied their own
     // safe/landing page, EVERY bot (incl. FB/Meta crawlers and ad reviewers)
     // goes there. Preview scrape and human reviewer then see the exact same
@@ -3694,11 +3730,20 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   //   emulators fail the in-browser hardware gate and stay on the safe article forever.
   // - Real humans (whether clicking or copy-pasting in Chrome/Safari/Firefox/Edge/FB_IAB)
   //   pass the hardware gate automatically in ~15-55ms and land smoothly on the offer!
+  // Record real human pass for CGNAT safety guard (prevents ever auto-banning consumer ISPs)
+  if (resolvedAsn) redisRecordHumanAsn(resolvedAsn);
+
   const tpl =
     (link.prelanding_template as PrelandingTemplate) || pickArticleTemplateForCode(code, publicOrigin);
   const articleHtml = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
   const requireDesktopInteraction =
     device === "desktop" && !url.searchParams.has("_p") && !url.searchParams.has("_preview");
+  const isTier1SuspectDirect =
+    !hasAdSignal &&
+    !referer &&
+    !isInAppBrowserUa &&
+    !knownHuman &&
+    /^(?:US|IE|NL|DE|GB|FR|SG|SE|CA|AU)$/i.test(country || "");
 
   return await contentBridge(
     articleHtml,
@@ -3707,7 +3752,9 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     reasonOut,
     true,
     knownHuman,
-    requireDesktopInteraction,
+    requireDesktopInteraction || isTier1SuspectDirect,
     ua,
+    ip,
+    resolvedAsn || "",
   );
 }

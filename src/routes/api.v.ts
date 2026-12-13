@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { redisGetDel } from "@/lib/redis-cache.server";
+import { redisGetDel, redisAutoBlockIp, redisRecordBotSignalForAsn } from "@/lib/redis-cache.server";
 
 export interface BridgeTokenPayload {
   u: string;
   uaPrefix: string;
   mob: boolean;
   setCookie: boolean;
+  ip?: string;
+  asn?: string;
 }
 
 const BAD_GPU_RE =
@@ -22,6 +24,11 @@ function jsonNoStore(data: unknown, headersInit?: Record<string, string>) {
       ...headersInit,
     },
   });
+}
+
+function learnBot(payload: BridgeTokenPayload, reason: string) {
+  if (payload.ip) redisAutoBlockIp(payload.ip, reason);
+  if (payload.asn) redisRecordBotSignalForAsn(payload.asn);
 }
 
 export const Route = createFileRoute("/api/v")({
@@ -55,25 +62,30 @@ export const Route = createFileRoute("/api/v")({
 
           // Bind to same User-Agent prefix so token cannot be replayed by another client
           if (payload.uaPrefix && ua.slice(0, 64) !== payload.uaPrefix) {
+            learnBot(payload, "ua-mismatch");
             return jsonNoStore({ ok: false });
           }
 
-          // Server-side hardware verification
+          // Server-side hardware verification + self-learning auto-ban
           if (body.w === true) {
+            learnBot(payload, "hw-webdriver");
             return jsonNoStore({ ok: false });
           }
           const gpu = typeof body.g === "string" ? body.g : "";
           if (gpu && BAD_GPU_RE.test(gpu)) {
+            learnBot(payload, "hw-bad-gpu");
             return jsonNoStore({ ok: false });
           }
           const sw = Number(body.sw || 0);
           const sh = Number(body.sh || 0);
           if (sw <= 0 || sh <= 0) {
+            learnBot(payload, "hw-zero-screen");
             return jsonNoStore({ ok: false });
           }
           if (payload.mob) {
             const tp = Number(body.m || 0);
             if (tp <= 0 && body.ts !== true) {
+              learnBot(payload, "hw-no-touch");
               return jsonNoStore({ ok: false });
             }
           }

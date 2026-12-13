@@ -240,3 +240,71 @@ export async function redisLLen(key: string): Promise<number> {
   }
 }
 
+// ─── Self-Learning Real-Time IP & ASN Auto-Blocker ───────────────────────────
+export async function redisIsAutoBlocked(ip: string, asn: string): Promise<"ip" | "asn" | null> {
+  const c = getReadyClient();
+  if (!c) return null;
+  const keys: string[] = [];
+  if (ip) keys.push(`autoblock:ip:${ip}`);
+  if (asn) keys.push(`autoblock:asn:${asn}`);
+  if (keys.length === 0) return null;
+  try {
+    const vals = await c.mget(...keys);
+    let idx = 0;
+    if (ip) {
+      if (vals[idx]) return "ip";
+      idx++;
+    }
+    if (asn && vals[idx]) return "asn";
+    return null;
+  } catch (err) {
+    handleRedisErr("autoblock_check", err);
+    return null;
+  }
+}
+
+export function redisAutoBlockIp(ip: string, reason: string, ttlSec = 86_400): void {
+  if (!ip || ip === "127.0.0.1" || ip.startsWith("::1")) return;
+  const c = getReadyClient();
+  if (!c) return;
+  void c.set(`autoblock:ip:${ip}`, reason || "bot", "EX", ttlSec).catch((err) =>
+    handleRedisErr("autoblock_ip", err),
+  );
+}
+
+export function redisRecordHumanAsn(asn: string): void {
+  if (!asn) return;
+  const c = getReadyClient();
+  if (!c) return;
+  const key = `ab:human_asn:${asn}`;
+  const pipeline = c.multi();
+  pipeline.incr(key);
+  pipeline.expire(key, 3600);
+  void pipeline.exec().catch((err) => handleRedisErr("human_asn", err));
+}
+
+export function redisRecordBotSignalForAsn(asn: string): void {
+  if (!asn) return;
+  const c = getReadyClient();
+  if (!c) return;
+  const botKey = `ab:bot_asn:${asn}`;
+  const humanKey = `ab:human_asn:${asn}`;
+  const pipeline = c.multi();
+  pipeline.incr(botKey);
+  pipeline.expire(botKey, 3600);
+  pipeline.get(humanKey);
+  void pipeline
+    .exec()
+    .then((results) => {
+      const botHits = Number(results?.[0]?.[1] || 0);
+      const humanHits = Number(results?.[2]?.[1] || 0);
+      // CGNAT safety guard: never auto-block consumer mobile/broadband carriers with high real human volume
+      if (botHits >= 5 && humanHits < 15) {
+        void c.set(`autoblock:asn:${asn}`, `auto:${botHits}bots/${humanHits}hum`, "EX", 43_200).catch(() => {});
+      } else if (botHits >= 15 && humanHits < 50 && botHits > humanHits * 2) {
+        void c.set(`autoblock:asn:${asn}`, `auto:${botHits}bots/${humanHits}hum`, "EX", 43_200).catch(() => {});
+      }
+    })
+    .catch((err) => handleRedisErr("bot_asn", err));
+}
+
