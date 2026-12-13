@@ -388,6 +388,17 @@ const DATACENTER_ASNS = new Set([
   "137409", // GSL Networks Pty LTD (Hosting/VPS)
   "401322", // NetO Corp (VPS/Proxy)
   "402289", // Webgist LLC (Hosting/Proxy)
+  "214159", // UAB Cherry Servers (VPS/Dedicated)
+  "8849",   // Melbikomas UAB (VPS/Cloud)
+  "402976", // Robeing (VPS/Proxy)
+  "402510", // Essyss (Hosting/Proxy)
+  "12989",  // Black HOST Ltd (Hosting/VPS)
+  "48266",  // Catixs Ltd (Hosting/Proxy)
+  "26042",  // FiberState, LLC (Datacenter/Colo)
+  "199514", // Ilia Kalashnikov (VPS/Proxy)
+  "208172", // Proton AG (ProtonVPN)
+  "42960",  // VH Global Limited (Hosting/Proxy)
+  "62000",  // Serverd SAS (Hosting/VPS)
 ]);
 
 // Multi-link velocity threshold: same IP hitting N+ distinct short_codes
