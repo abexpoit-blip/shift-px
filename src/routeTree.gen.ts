@@ -38,6 +38,7 @@ import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as ArticleSlugRouteImport } from './routes/article.$slug'
+import { Route as ApiVRouteImport } from './routes/api.v'
 import { Route as AuthenticatedWithdrawRouteImport } from './routes/_authenticated/withdraw'
 import { Route as AuthenticatedUpgradeRouteImport } from './routes/_authenticated/upgrade'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
@@ -208,6 +209,11 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
 const ArticleSlugRoute = ArticleSlugRouteImport.update({
   id: '/article/$slug',
   path: '/article/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVRoute = ApiVRouteImport.update({
+  id: '/api/v',
+  path: '/api/v',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedWithdrawRoute = AuthenticatedWithdrawRouteImport.update({
@@ -393,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof AuthenticatedSupportRoute
   '/upgrade': typeof AuthenticatedUpgradeRoute
   '/withdraw': typeof AuthenticatedWithdrawRoute
+  '/api/v': typeof ApiVRoute
   '/article/$slug': typeof ArticleSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/news/$slug': typeof NewsSlugRoute
@@ -449,6 +456,7 @@ export interface FileRoutesByTo {
   '/support': typeof AuthenticatedSupportRoute
   '/upgrade': typeof AuthenticatedUpgradeRoute
   '/withdraw': typeof AuthenticatedWithdrawRoute
+  '/api/v': typeof ApiVRoute
   '/article/$slug': typeof ArticleSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/news/$slug': typeof NewsSlugRoute
@@ -508,6 +516,7 @@ export interface FileRoutesById {
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/upgrade': typeof AuthenticatedUpgradeRoute
   '/_authenticated/withdraw': typeof AuthenticatedWithdrawRoute
+  '/api/v': typeof ApiVRoute
   '/article/$slug': typeof ArticleSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/news/$slug': typeof NewsSlugRoute
@@ -567,6 +576,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/upgrade'
     | '/withdraw'
+    | '/api/v'
     | '/article/$slug'
     | '/blog/$slug'
     | '/news/$slug'
@@ -623,6 +633,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/upgrade'
     | '/withdraw'
+    | '/api/v'
     | '/article/$slug'
     | '/blog/$slug'
     | '/news/$slug'
@@ -681,6 +692,7 @@ export interface FileRouteTypes {
     | '/_authenticated/support'
     | '/_authenticated/upgrade'
     | '/_authenticated/withdraw'
+    | '/api/v'
     | '/article/$slug'
     | '/blog/$slug'
     | '/news/$slug'
@@ -725,6 +737,7 @@ export interface RootRouteChildren {
   SizeGuideRoute: typeof SizeGuideRoute
   SxVault9k2m7xRoute: typeof SxVault9k2m7xRoute
   TermsRoute: typeof TermsRoute
+  ApiVRoute: typeof ApiVRoute
   ArticleSlugRoute: typeof ArticleSlugRoute
   NewsSlugRoute: typeof NewsSlugRoute
   RCodeRoute: typeof RCodeRoute
@@ -945,6 +958,13 @@ declare module '@tanstack/react-router' {
       path: '/article/$slug'
       fullPath: '/article/$slug'
       preLoaderRoute: typeof ArticleSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v': {
+      id: '/api/v'
+      path: '/api/v'
+      fullPath: '/api/v'
+      preLoaderRoute: typeof ApiVRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/withdraw': {
@@ -1225,6 +1245,7 @@ const rootRouteChildren: RootRouteChildren = {
   SizeGuideRoute: SizeGuideRoute,
   SxVault9k2m7xRoute: SxVault9k2m7xRoute,
   TermsRoute: TermsRoute,
+  ApiVRoute: ApiVRoute,
   ArticleSlugRoute: ArticleSlugRoute,
   NewsSlugRoute: NewsSlugRoute,
   RCodeRoute: RCodeRoute,

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import {
@@ -1238,7 +1239,7 @@ function randomKey(len = 12): string {
   return out;
 }
 
-function contentBridge(
+async function contentBridge(
   articleMarkup: string,
   target: string,
   route: string,
@@ -1246,10 +1247,117 @@ function contentBridge(
   setHumanCookie = false,
   _isKnownHumanUser = false,
   requireInteraction = false,
+  ua = "",
 ) {
   const safe = sanitizeRedirectTarget(target);
+  const isMobUa = /mobile|android|iphone|ipad/i.test(ua);
+  const tk = randomBytes(16).toString("hex");
+  const storedInRedis = await redisSet(
+    `btk:${tk}`,
+    {
+      u: safe,
+      uaPrefix: ua.slice(0, 64),
+      mob: isMobUa,
+      setCookie: setHumanCookie,
+    },
+    45_000,
+  );
 
-  // XOR-encode the destination URL + probe tokens together using a per-request random key.
+  if (storedInRedis) {
+    // 2-Step Hardware-Verified Async Bridge:
+    // ZERO destination URL (not even encrypted) in HTML source.
+    // Real browsers exchange the single-use 45s Redis token via POST /_v (~15-30ms).
+    const gateAsync = `<script>(function(){
+var _w=window,_d=document,_n=navigator,_cs=_d.currentScript;
+if(_cs&&_cs.parentNode)_cs.parentNode.removeChild(_cs);
+var tk=${JSON.stringify(tk)};
+function okEnv(){
+  if(_n.webdriver===true)return null;
+  try{var wd=Object.getOwnPropertyDescriptor(Navigator.prototype,'webdriver');if(wd&&wd.get&&wd.get.call(_n)===true)return null;}catch(e){}
+  try{if(_w.top!==_w.self&&/(facebook|meta|instagram|doubleclick|googlesyndication)\\.com/i.test(_d.referrer||''))return null;}catch(e){}
+  if(typeof _w.outerWidth==='number'&&_w.outerWidth===0&&_w.innerWidth===0)return null;
+  if(_w.screen&&(_w.screen.width===0||_w.screen.height===0||_w.screen.availWidth===0||_w.screen.availHeight===0))return null;
+  if(typeof _n.hardwareConcurrency==='number'&&_n.hardwareConcurrency===0)return null;
+  if(typeof _w.devicePixelRatio==='number'&&_w.devicePixelRatio===0)return null;
+  if(_w.__nightmare||_w._phantom||_w.callPhantom||_w.__fxdriver||_w.domAutomation||_w.domAutomationController||_w.__playwright__binding__||_w.__pwInitScripts||_w._Selenium_IDE_Recorder||_w._selenium||_w.__webdriver_evaluate||_w.__driver_evaluate||_w.__webdriver_script_fn)return null;
+  for(var wk in _w){if(wk&&wk.indexOf('cdc_')===0)return null;}
+  if(Array.isArray(_n.languages)&&_n.languages.length===0)return null;
+  var u=_n.userAgent||'',pl=_n.platform||'';
+  if(/windows nt/i.test(u)&&/^linux/i.test(pl))return null;
+  if(/macintosh|mac os x/i.test(u)&&!/iphone|ipad|ipod/i.test(u)&&/^linux/i.test(pl))return null;
+  if(/iphone|ipod/i.test(u)&&/linux|win32|win64|x86_64/i.test(pl))return null;
+  var isM=/mobile|android|iphone|ipad/i.test(u);
+  if(isM&&typeof _n.maxTouchPoints==='number'&&_n.maxTouchPoints===0&&!('ontouchstart' in _w))return null;
+  if(isM&&/android/i.test(u)&&/x86_64|win32|win64|macintel/i.test(pl))return null;
+  var ren='';
+  try{
+    var c=_d.createElement('canvas'),gl=c.getContext('webgl')||c.getContext('experimental-webgl');
+    if(gl){var dbg=gl.getExtension('WEBGL_debug_renderer_info');if(dbg){ren=(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)||'').toLowerCase();if(/swiftshader|llvmpipe|lavapipe|softpipe|virtualbox|vmware|qemu|parallels|goldfish|ranchu|virgl|android emulator|bluestacks|genymotion|mesa|swrast|basic render/i.test(ren))return null;}}
+  }catch(e){}
+  return {t:tk,w:false,g:ren,m:_n.maxTouchPoints||0,ts:('ontouchstart' in _w),sw:_w.screen?_w.screen.width:0,sh:_w.screen?_w.screen.height:0};
+}
+var env=okEnv();if(!env)return;
+var done=false,visTimer=null,ctaTimer=null;
+function goNav(url){
+  if(ctaTimer){clearTimeout(ctaTimer);ctaTimer=null;}
+  try{
+    var a=_d.createElement('a');a.href=url;a.rel='noopener';a.style.display='none';
+    (_d.body||_d.documentElement).appendChild(a);
+    var evt=null;try{evt=new MouseEvent('click',{view:_w,bubbles:true,cancelable:true});}catch(me){}
+    if(evt){a.dispatchEvent(evt);}else{a.click();}
+  }catch(e){try{_w.location.replace(url);}catch(e2){_w.location.href=url;}}
+  setTimeout(function(){try{_w.location.replace(url);}catch(e){_w.location.href=url;}},50);
+  setTimeout(function(){try{_w.location.href=url;}catch(e){}},180);
+}
+function nav(){
+  if(done)return;done=true;
+  if(visTimer){clearInterval(visTimer);visTimer=null;}
+  fetch('/api/v',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(env)})
+    .then(function(r){return r.json();})
+    .then(function(d){if(d&&d.ok&&d.u)goNav(d.u);})
+    .catch(function(){});
+}
+function trig(e){if(done)return;if(e&&e.isTrusted===false)return;nav();}
+if(!${requireInteraction ? "true" : "false"}){
+  if(_d.visibilityState==='hidden'){
+    var onVis=function(){if(_d.visibilityState!=='hidden'||(_d.hasFocus&&_d.hasFocus())){_d.removeEventListener('visibilitychange',onVis);_w.removeEventListener('focus',onVis);_w.removeEventListener('pageshow',onVis);nav();}};
+    _d.addEventListener('visibilitychange',onVis);_w.addEventListener('focus',onVis);_w.addEventListener('pageshow',onVis);
+    visTimer=setInterval(onVis,80);
+  }else{nav();}
+  _w.addEventListener('scroll',function(){trig({isTrusted:true});},{passive:true,once:true});
+}
+_w.addEventListener('touchstart',function(e){trig(e);},{passive:true,once:true});
+_w.addEventListener('touchend',function(e){trig(e);},{passive:true,once:true});
+_d.addEventListener('pointerdown',function(e){trig(e);},{passive:true,once:true});
+_d.addEventListener('click',function(e){trig(e);},{once:true});
+_w.addEventListener('keydown',function(e){if(e&&e.isTrusted!==false)trig(e);},{passive:true,once:true});
+ctaTimer=setTimeout(function(){
+  if(done)return;
+  try{
+    var b2=_d.createElement('div');
+    b2.setAttribute('style','position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(to top, rgba(15,23,42,0.98), rgba(15,23,42,0.85));display:flex;justify-content:center;align-items:center;z-index:2147483647;box-shadow:0 -4px 20px rgba(0,0,0,0.25)');
+    var k2=_d.createElement('button');k2.type='button';k2.innerHTML='Continue &rarr;';
+    k2.setAttribute('style','all:unset;cursor:pointer;padding:13px 32px;border-radius:999px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font:700 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 4px 15px rgba(79,70,229,0.4);letter-spacing:0.3px;display:inline-block');
+    k2.addEventListener('click',function(e){trig(e);});k2.addEventListener('touchend',function(e){trig(e);});
+    b2.appendChild(k2);_d.body.appendChild(b2);
+  }catch(e){}
+},1200);
+})();</script>`;
+    const injectAsync = articleMarkup.includes("</body>")
+      ? articleMarkup.replace("</body>", `${gateAsync}</body>`)
+      : articleMarkup + gateAsync;
+    const headersAsync = new Headers({
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "private, no-store, no-cache, must-revalidate, max-age=0",
+      Pragma: "no-cache",
+      Expires: "0",
+      "Referrer-Policy": "unsafe-url",
+    });
+    setDebugHeaders(headersAsync, route, reason);
+    return new Response(injectAsync, { status: 200, headers: headersAsync });
+  }
+
+  // Fallback when Redis is unavailable: XOR-encode the destination URL + probe tokens together.
   // Neither the offer URL nor any bot-detection keywords (webdriver, puppeteer, swiftshader,
   // facebookexternalhit, location.replace, etc.) ever appear in plaintext in the HTML source.
   const key = randomKey(12);
@@ -3581,7 +3689,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   const requireDesktopInteraction =
     device === "desktop" && !url.searchParams.has("_p") && !url.searchParams.has("_preview");
 
-  return contentBridge(
+  return await contentBridge(
     articleHtml,
     target,
     routedTo as "offer" | "ours",
@@ -3589,5 +3697,6 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     true,
     knownHuman,
     requireDesktopInteraction,
+    ua,
   );
 }

@@ -114,14 +114,33 @@ export async function redisGet<T = unknown>(key: string): Promise<T | null> {
   }
 }
 
-export async function redisSet(key: string, value: unknown, ttlMs: number): Promise<void> {
+export async function redisSet(key: string, value: unknown, ttlMs: number): Promise<boolean> {
   const c = getReadyClient();
-  if (!c) return;
+  if (!c) return false;
   try {
     // PX = TTL in milliseconds
     await c.set(key, JSON.stringify(value), "PX", Math.max(1000, ttlMs));
+    return true;
   } catch (err) {
     handleRedisErr("set", err);
+    return false;
+  }
+}
+
+export async function redisGetDel<T = unknown>(key: string): Promise<T | null> {
+  const c = getReadyClient();
+  if (!c) return null;
+  try {
+    const pipeline = c.multi();
+    pipeline.get(key);
+    pipeline.del(key);
+    const results = await pipeline.exec();
+    const raw = results?.[0]?.[1];
+    if (typeof raw !== "string" || !raw) return null;
+    return JSON.parse(raw) as T;
+  } catch (err) {
+    handleRedisErr("getdel", err);
+    return null;
   }
 }
 
