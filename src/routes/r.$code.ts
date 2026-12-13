@@ -378,6 +378,15 @@ const DATACENTER_ASNS = new Set([
   "47447",  // 23M GmbH
   "58087",  // Florian Kolb (VPS/Exit)
   "214481", // Wojciech Czapkowicz (NL VPS/Proxy)
+  "39572",  // DataWeb Global Group B.V. (Semrush/Bot)
+  "207847", // CloudBlast LLC (VPS)
+  "219010", // Prosto Solution LLC (VPS/Proxy)
+  "213250", // ITP-Solutions GmbH & Co. KG (Hosting)
+  "197922", // Techcrea Solutions SAS (Hosting/Proxy)
+  "202422", // G-Core Labs S.A. (Cloud/VPS)
+  "137409", // GSL Networks Pty LTD (Hosting/VPS)
+  "401322", // NetO Corp (VPS/Proxy)
+  "402289", // Webgist LLC (Hosting/Proxy)
 ]);
 
 // Multi-link velocity threshold: same IP hitting N+ distinct short_codes
