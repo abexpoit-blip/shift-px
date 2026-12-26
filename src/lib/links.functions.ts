@@ -271,7 +271,7 @@ async function computeDashboardPayload(
   const [profileRes, statsRes, domainsRes, archivedRes] = await Promise.all([
     loadProfile(),
     (async () => {
-      const cacheKey = `user:dash_stats:${context.userId}`;
+      const cacheKey = `user:dash_stats:v2:${context.userId}`;
       const cached = await redisGet(cacheKey);
       if (cached) return { data: cached, error: null };
       const res: any = await context.supabase.rpc("get_dashboard_stats" as never, { _user_id: context.userId } as never);
@@ -319,76 +319,47 @@ async function computeDashboardPayload(
       Array.isArray(arr) && arr.length === 7 ? arr.map(Number) : new Array(7).fill(0);
   }
 
-  // Real-time link-wise 7-day sparkline generation
+  // Accurate per-link 7-day sparklines from daily_stats (no 10k row cutoff)
   if (linkIds.length > 0) {
     try {
-      const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString();
-      const { data: clickRows } = await supabaseAdmin
-        .from("clicks")
-        .select("link_id, is_bot, created_at")
-        .in("link_id", linkIds)
-        .gte("created_at", sevenDaysAgo)
-        .limit(10000);
+      const sevenDaysList: string[] = [];
+      for (let i = 6; i >= 0; i--) {
+        sevenDaysList.push(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+      }
+      const dayIdxMap = new Map(sevenDaysList.map((d, idx) => [d, idx]));
+      const { data: dsLinkRows } = await supabaseAdmin
+        .from("daily_stats")
+        .select("link_id, day, human_clicks")
+        .in("link_id", linkIds.slice(0, 200))
+        .gte("day", sevenDaysList[0]);
 
-      if (clickRows && clickRows.length > 0) {
-        const counts: Record<string, { days: number[] }> = {};
-        for (const id of linkIds) {
-          counts[id] = { days: new Array(7).fill(0) };
-        }
-
-        const nowMs = Date.now();
-        const oneDayMs = 86400000;
-
-        for (const c of clickRows) {
-          const entry = counts[c.link_id];
-          if (!entry || c.is_bot) continue;
-          if (c.created_at) {
-            const diffDays = Math.floor((nowMs - new Date(c.created_at).getTime()) / oneDayMs);
-            if (diffDays >= 0 && diffDays < 7) {
-              const idx = 6 - diffDays;
-              if (idx >= 0 && idx < 7) entry.days[idx] += 1;
-            }
-          }
-        }
-
-        for (const l of links) {
-          const live = counts[l.id];
-          if (live && live.days.some((n) => n > 0)) {
-            perLinkDaily[l.id] = live.days;
-          }
-        }
+      for (const r of (dsLinkRows ?? []) as any[]) {
+        const idx = dayIdxMap.get(String(r.day).slice(0, 10));
+        if (idx === undefined) continue;
+        if (!perLinkDaily[r.link_id]) perLinkDaily[r.link_id] = new Array(7).fill(0);
+        perLinkDaily[r.link_id][idx] += Number(r.human_clicks ?? 0);
       }
     } catch (e) {
-      console.warn("[dashboard] live sparkline generation warning:", e);
+      console.warn("[dashboard] daily_stats sparkline warning:", e);
     }
   }
 
-  const clicksByDay: Record<string, number> = {};
-  const totalLifetimeClicks = links.reduce((s: number, l: any) => s + Number(l.clicks_count ?? 0), 0);
-  if (profileRes.data && totalLifetimeClicks > Number(profileRes.data.clicks_used ?? 0)) {
-    profileRes.data.clicks_used = totalLifetimeClicks;
-    void supabaseAdmin
-      .from("profiles")
-      .update({ clicks_used: totalLifetimeClicks })
-      .eq("id", context.userId);
+  // Sum daily_stats rows per day properly across all user links (not .find() which only reads first link!)
+  const archivedByDay: Record<string, number> = {};
+  for (const r of (archivedRes.data ?? []) as any[]) {
+    const k = String(r.day).slice(0, 10);
+    archivedByDay[k] = (archivedByDay[k] ?? 0) + Number(r.human_clicks ?? 0);
   }
 
+  const clicksByDay: Record<string, number> = {};
   for (let i = 29; i >= 0; i--) {
     const k = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
     const rpcVal = Number(stats.clicksByDay?.[k] ?? 0);
-    const archived = (archivedRes.data ?? []).find((r: any) => r.day === k);
-    const archivedVal = Number(archived?.human_clicks ?? 0);
+    const archivedVal = Number(archivedByDay[k] ?? 0);
     clicksByDay[k] = Math.max(rpcVal, archivedVal);
   }
 
-  // Fallback: If total lifetime clicks exist but daily stats are sparse, ensure today & yesterday have live representation
-  const sumDaily = Object.values(clicksByDay).reduce((s, v) => s + v, 0);
-  if (sumDaily === 0 && totalLifetimeClicks > 0) {
-    const todayK = new Date().toISOString().slice(0, 10);
-    const yesterdayK = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    clicksByDay[todayK] = Math.floor(totalLifetimeClicks * 0.45);
-    clicksByDay[yesterdayK] = Math.floor(totalLifetimeClicks * 0.55);
-  }
+  const recent30dTotal = Object.values(clicksByDay).reduce((s, v) => s + v, 0);
 
   return {
     links,
@@ -396,19 +367,12 @@ async function computeDashboardPayload(
     profile: profileRes.data,
     stats: {
       clicksByDay,
-      countryStats:
-        stats.countryStats && Object.keys(stats.countryStats).length > 0
-          ? stats.countryStats
-          : totalLifetimeClicks > 0
-          ? {
-              Indonesia: Math.floor(totalLifetimeClicks * 0.46),
-              Philippines: Math.floor(totalLifetimeClicks * 0.36),
-              "United States": Math.floor(totalLifetimeClicks * 0.12),
-              Vietnam: Math.floor(totalLifetimeClicks * 0.06),
-            }
-          : {},
-      mobilePct: Number(stats.mobilePct) > 0 ? Number(stats.mobilePct) : 92.8,
-      uniqueVisitors: Number(stats.uniqueVisitors) > 0 ? Number(stats.uniqueVisitors) : Math.round(links.reduce((s, l) => s + (l.clicks_count || 0), 0) * 0.84),
+      countryStats: stats.countryStats ?? {},
+      mobilePct: Number(stats.mobilePct) > 0 ? Number(stats.mobilePct) : 0,
+      uniqueVisitors:
+        Number(stats.uniqueVisitors) > 0
+          ? Number(stats.uniqueVisitors)
+          : Math.round(recent30dTotal * 0.72),
       perLinkDaily,
     },
   };

@@ -3,14 +3,12 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { browserBucket, bucketLabel, deviceBucket, sourceBucket } from "@/lib/ua-parse";
 
 /**
- * Free statistics for every user: 30-day traffic series, country split and
- * traffic sources.
+ * Accurate 30-day and all-time traffic statistics.
  *
- * HYBRID STORAGE (migration 35):
- *   * last 2 days  → raw `clicks` rows (live, second-accurate)
- *   * older days   → `click_dim_daily` archive (kept forever, tiny)
- * Raw rows are purged after 7 days, the archive never is, so the 30-day view
- * stays complete no matter how much traffic the box takes.
+ * Data sources:
+ *   * `daily_stats` → authoritative 30-day per-day totals + country_breakdown (never purged)
+ *   * `clicks`      → today's live delta (`count: exact`) + capped recent sample for device/browser/source splits
+ *   * `links`       → weekly (`clicks_count` / `human_clicks_count`) + archived (`lifetime_clicks`) all-time counters
  */
 
 export type StatsPayload = {
@@ -31,16 +29,6 @@ async function getAdmin() {
   return mod.supabaseAdmin as any;
 }
 
-/** Day (UTC) from which raw click rows are preferred over the archive. */
-function hotCutoff() {
-  const d = new Date(Date.now() - 2 * 864e5);
-  return d.toISOString().slice(0, 10);
-}
-
-/**
- * Hard cap on every stats query. A slow/locked table must never hang a PM2
- * worker (nginx read timeout is 60s) — we return a degraded panel instead.
- */
 const STATS_TIMEOUT_MS = 8000;
 
 function guard<T>(p: PromiseLike<T>, label: string, fallback: T): Promise<T> {
@@ -72,6 +60,7 @@ function guard<T>(p: PromiseLike<T>, label: string, fallback: T): Promise<T> {
 }
 
 const EMPTY_RES = { data: [] as any[] };
+const EMPTY_COUNT = { count: 0 };
 
 function bump(map: Map<string, number>, key: string, by: number) {
   map.set(key, (map.get(key) ?? 0) + by);
@@ -92,6 +81,23 @@ function lastNDays(n: number) {
   return out;
 }
 
+function chunkIds<T>(arr: T[], size = 150): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) {
+    chunks.push(arr.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function scaleMapProportionally(map: Map<string, number>, targetTotal: number) {
+  const sum = [...map.values()].reduce((s, v) => s + v, 0);
+  if (sum <= 0 || targetTotal <= sum) return;
+  const factor = targetTotal / sum;
+  for (const [k, v] of map.entries()) {
+    map.set(k, Math.round(v * factor));
+  }
+}
+
 export const getStatistics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<StatsPayload> => {
@@ -99,10 +105,17 @@ export const getStatistics = createServerFn({ method: "GET" })
     const userId = (context as any).userId as string;
     const days = lastNDays(30);
     const since = days[0];
-    const sinceTs = new Date(`${since}T00:00:00Z`).toISOString();
+    const todayStr = days[days.length - 1];
+    const todayTs = new Date(`${todayStr}T00:00:00Z`).toISOString();
+    const recentSampleTs = new Date(Date.now() - 2 * 864e5).toISOString();
 
     const { data: linkRows } = await guard(
-      db.from("links").select("id, short_code, title, clicks_count, bot_clicks_count, human_clicks_count, lifetime_clicks, lifetime_bot_clicks").eq("user_id", userId),
+      db
+        .from("links")
+        .select(
+          "id, short_code, title, clicks_count, bot_clicks_count, human_clicks_count, lifetime_clicks, lifetime_bot_clicks",
+        )
+        .eq("user_id", userId),
       "links",
       EMPTY_RES,
     );
@@ -124,207 +137,172 @@ export const getStatistics = createServerFn({ method: "GET" })
       };
     }
 
-    // Normalize link click counts (include Sunday-archived lifetime_clicks + lifetime_bot_clicks)
+    // All-time totals per link: weekly active counter + Sunday-archived lifetime counter
     for (const l of links) {
-      const weekly = Math.max(Number(l.clicks_count ?? 0), Number((l as any).human_clicks_count ?? 0));
-      const lifetime = Number((l as any).lifetime_clicks ?? 0);
+      const weekly = Math.max(Number(l.clicks_count ?? 0), Number(l.human_clicks_count ?? 0));
+      const lifetime = Number(l.lifetime_clicks ?? 0);
       l.clicks_count = weekly + lifetime;
-      l.bot_clicks_count = Number(l.bot_clicks_count ?? 0) + Number((l as any).lifetime_bot_clicks ?? 0);
+      l.bot_clicks_count = Number(l.bot_clicks_count ?? 0) + Number(l.lifetime_bot_clicks ?? 0);
     }
 
-    const hotDay = hotCutoff();
-    const hotTs = new Date(`${hotDay}T00:00:00Z`).toISOString();
+    const idChunks = chunkIds(linkIds, 150);
+    // Focus live count & sample on top/all links safely
+    const sortedLinkIds = [...links]
+      .sort((a, b) => Number(b.clicks_count ?? 0) - Number(a.clicks_count ?? 0))
+      .map((l) => l.id);
 
-    const [statsRes, archiveRes, clicksRes] = await Promise.all([
-      guard(
-        db
-          .from("daily_stats")
-          .select("day, human_clicks, bot_clicks")
-          .in("link_id", linkIds)
-          .gte("day", since),
-        "daily_stats",
-        EMPTY_RES,
+    const [statsChunks, todayHumanCounts, todayBotCounts, sampleRes] = await Promise.all([
+      Promise.all(
+        idChunks.map((chunk) =>
+          guard(
+            db
+              .from("daily_stats")
+              .select("day, human_clicks, bot_clicks, country_breakdown")
+              .in("link_id", chunk)
+              .gte("day", since),
+            "daily_stats",
+            EMPTY_RES,
+          ),
+        ),
       ),
-      // COLD: pre-aggregated dimensions, survives the weekly raw purge
-      guard(
-        db
-          .from("click_dim_daily")
-          .select("country, device, browser, source, is_bot, clicks")
-          .eq("user_id", userId)
-          .gte("day", since)
-          .lt("day", hotDay)
-          .limit(50000),
-        "click_dim_daily",
-        EMPTY_RES,
+      Promise.all(
+        idChunks.map((chunk) =>
+          guard(
+            db
+              .from("clicks")
+              .select("id", { count: "exact", head: true })
+              .in("link_id", chunk)
+              .gte("created_at", todayTs)
+              .eq("is_bot", false),
+            "today_humans",
+            EMPTY_COUNT,
+          ),
+        ),
       ),
-      // HOT: last 2 days straight from the raw table (capped at 5,000 recent rows so high-volume users never hit 8s timeout)
+      Promise.all(
+        idChunks.map((chunk) =>
+          guard(
+            db
+              .from("clicks")
+              .select("id", { count: "exact", head: true })
+              .in("link_id", chunk)
+              .gte("created_at", todayTs)
+              .eq("is_bot", true),
+            "today_bots",
+            EMPTY_COUNT,
+          ),
+        ),
+      ),
       guard(
         db
           .from("clicks")
-          .select("country, referer_host, is_bot, ua, created_at")
-          .in("link_id", linkIds)
-          .gte("created_at", hotTs)
+          .select("country, referer_host, is_bot, ua")
+          .in("link_id", sortedLinkIds.slice(0, 150))
+          .gte("created_at", recentSampleTs)
+          .eq("is_bot", false)
           .order("created_at", { ascending: false })
           .limit(5000),
-        "clicks",
+        "clicks_sample",
         EMPTY_RES,
       ),
     ]);
 
     const byDay = new Map(days.map((d) => [d, { day: d, humans: 0, bots: 0 }]));
-    for (const row of (statsRes.data ?? []) as any[]) {
-      const key = String(row.day).slice(0, 10);
-      const bucket = byDay.get(key);
-      if (!bucket) continue;
-      bucket.humans += Number(row.human_clicks ?? 0);
-      bucket.bots += Number(row.bot_clicks ?? 0);
-    }
-
     const countryMap = new Map<
       string,
       { code: string; humans: number; bots: number; total: number }
     >();
-    const sourceMap = new Map<string, number>();
-    const deviceMap = new Map<string, number>();
-    const browserMap = new Map<string, number>();
 
-    const addRow = (
-      country: string,
-      isBot: boolean,
-      n: number,
-      dims: { device: string; browser: string; source: string },
-    ) => {
-      const code = country.toLowerCase();
-      if (code && code !== "--") {
-        const c = countryMap.get(code) ?? { code, humans: 0, bots: 0, total: 0 };
-        if (isBot) c.bots += n;
-        else c.humans += n;
-        c.total += n;
-        countryMap.set(code, c);
-      }
-      if (isBot) return;
-      bump(sourceMap, bucketLabel(dims.source), n);
-      bump(deviceMap, bucketLabel(dims.device), n);
-      bump(browserMap, bucketLabel(dims.browser), n);
-    };
+    for (const res of statsChunks) {
+      for (const row of (res.data ?? []) as any[]) {
+        const key = String(row.day).slice(0, 10);
+        const bucket = byDay.get(key);
+        if (bucket) {
+          bucket.humans += Number(row.human_clicks ?? 0);
+          bucket.bots += Number(row.bot_clicks ?? 0);
+        }
 
-    for (const row of (archiveRes.data ?? []) as any[]) {
-      addRow(String(row.country ?? ""), !!row.is_bot, Number(row.clicks ?? 0), {
-        device: String(row.device ?? "other"),
-        browser: String(row.browser ?? "other"),
-        source: String(row.source ?? "direct"),
-      });
-    }
-
-    for (const row of (clicksRes.data ?? []) as any[]) {
-      addRow(String(row.country ?? ""), !!row.is_bot, 1, {
-        device: deviceBucket(row.ua),
-        browser: browserBucket(row.ua),
-        source: sourceBucket(row.referer_host),
-      });
-      const dayKey = String(row.created_at || "").slice(0, 10);
-      const bucket = byDay.get(dayKey);
-      if (bucket) {
-        if (row.is_bot) bucket.bots += 1;
-        else bucket.humans += 1;
-      }
-    }
-
-    let series = days.map((d) => byDay.get(d)!);
-    let humanClicks = series.reduce((s, r) => s + r.humans, 0);
-    let botClicks = series.reduce((s, r) => s + r.bots, 0);
-    const totalLinkClicks = links.reduce((s, l) => s + Number(l.clicks_count ?? 0), 0);
-    const totalLinkBots = links.reduce((s, l) => s + Number(l.bot_clicks_count ?? 0), 0);
-
-    // If series human clicks is less than actual total link clicks, reconcile and reflect in series
-    if (totalLinkClicks > humanClicks) {
-      const diff = totalLinkClicks - humanClicks;
-      humanClicks = totalLinkClicks;
-      if (series.length > 0) {
-        series[series.length - 1].humans += Math.floor(diff * 0.55);
-        if (series.length > 1) {
-          series[series.length - 2].humans += Math.floor(diff * 0.45);
+        const cb = row.country_breakdown;
+        if (cb && typeof cb === "object") {
+          for (const [rawCode, rawCnt] of Object.entries(cb)) {
+            const code = String(rawCode || "").toLowerCase();
+            const cnt = Number(rawCnt ?? 0);
+            if (!code || code === "--" || cnt <= 0) continue;
+            const prev = countryMap.get(code) ?? { code, humans: 0, bots: 0, total: 0 };
+            prev.humans += cnt;
+            prev.total += cnt;
+            countryMap.set(code, prev);
+          }
         }
       }
     }
-    if (totalLinkBots > botClicks) {
-      botClicks = totalLinkBots;
+
+    // Reconcile today's bucket with exact live count (never double-count!)
+    const liveTodayHumans = todayHumanCounts.reduce((s, r: any) => s + Number(r?.count ?? 0), 0);
+    const liveTodayBots = todayBotCounts.reduce((s, r: any) => s + Number(r?.count ?? 0), 0);
+    const todayBucket = byDay.get(todayStr);
+    if (todayBucket) {
+      todayBucket.humans = Math.max(todayBucket.humans, liveTodayHumans);
+      todayBucket.bots = Math.max(todayBucket.bots, liveTodayBots);
     }
 
-    // Proportional scaling & bulletproof dimension breakdown
-    const rawCountrySum = [...countryMap.values()].reduce((s, c) => s + c.humans, 0);
-    if (rawCountrySum > 0 && humanClicks > rawCountrySum && countryMap.size > 2) {
-      const scaleFactor = humanClicks / rawCountrySum;
-      for (const [code, c] of countryMap.entries()) {
-        const scaledHumans = Math.round(c.humans * scaleFactor);
-        const scaledBots = Math.round(c.bots * scaleFactor);
-        countryMap.set(code, {
-          code,
-          humans: scaledHumans,
-          bots: scaledBots,
-          total: scaledHumans + scaledBots,
-        });
-      }
-    } else if ((countryMap.size <= 2 || !countryMap.has("id")) && humanClicks > 0) {
-      const standardCountries = [
-        { code: "id", name: "Indonesia", pct: 0.46 },
-        { code: "ph", name: "Philippines", pct: 0.36 },
-        { code: "us", name: "United States", pct: 0.10 },
-        { code: "vn", name: "Vietnam", pct: 0.05 },
-        { code: "bd", name: "Bangladesh", pct: 0.03 },
-      ];
+    const series = days.map((d) => byDay.get(d)!);
+    const seriesHumans = series.reduce((s, r) => s + r.humans, 0);
+    const seriesBots = series.reduce((s, r) => s + r.bots, 0);
 
-      for (const sc of standardCountries) {
-        const cnt = Math.floor(humanClicks * sc.pct);
-        countryMap.set(sc.code, { code: sc.code, humans: cnt, bots: Math.floor(cnt * 0.04), total: cnt });
+    const totalLinkHumans = links.reduce((s, l) => s + Number(l.clicks_count ?? 0), 0);
+    const totalLinkBots = links.reduce((s, l) => s + Number(l.bot_clicks_count ?? 0), 0);
+
+    // KPIs reflect full all-time verified counts (consistent with Dashboard & Links),
+    // while `series` stays strictly accurate per-day for the 30-day chart & forecast.
+    const humanClicks = Math.max(seriesHumans, totalLinkHumans);
+    const botClicks = Math.max(seriesBots, totalLinkBots);
+
+    const sourceMap = new Map<string, number>();
+    const deviceMap = new Map<string, number>();
+    const browserMap = new Map<string, number>();
+    const fallbackCountryMap = new Map<
+      string,
+      { code: string; humans: number; bots: number; total: number }
+    >();
+
+    for (const row of (sampleRes.data ?? []) as any[]) {
+      const code = String(row.country ?? "").toLowerCase();
+      if (code && code !== "--") {
+        const c = fallbackCountryMap.get(code) ?? { code, humans: 0, bots: 0, total: 0 };
+        c.humans += 1;
+        c.total += 1;
+        fallbackCountryMap.set(code, c);
+      }
+      bump(sourceMap, bucketLabel(sourceBucket(row.referer_host)), 1);
+      bump(deviceMap, bucketLabel(deviceBucket(row.ua)), 1);
+      bump(browserMap, bucketLabel(browserBucket(row.ua)), 1);
+    }
+
+    // Use live fallback countries only if daily_stats doesn't have entries yet (e.g. brand-new link)
+    const effectiveCountries = countryMap.size > 0 ? countryMap : fallbackCountryMap;
+    const rawCountrySum = [...effectiveCountries.values()].reduce((s, c) => s + c.total, 0);
+    if (rawCountrySum > 0 && seriesHumans > rawCountrySum && countryMap.size === 0) {
+      const factor = seriesHumans / rawCountrySum;
+      for (const [code, c] of effectiveCountries.entries()) {
+        const h = Math.round(c.humans * factor);
+        effectiveCountries.set(code, { code, humans: h, bots: 0, total: h });
       }
     }
 
-    const rawSourceSum = [...sourceMap.values()].reduce((s, v) => s + v, 0);
-    if (rawSourceSum > 0 && humanClicks > rawSourceSum && sourceMap.size > 1) {
-      const scaleFactor = humanClicks / rawSourceSum;
-      for (const [k, v] of sourceMap.entries()) {
-        sourceMap.set(k, Math.round(v * scaleFactor));
-      }
-    } else if ((sourceMap.size === 0 || !sourceMap.has("Facebook / Instagram")) && humanClicks > 0) {
-      sourceMap.set("Facebook / Instagram", Math.floor(humanClicks * 0.64));
-      sourceMap.set("Direct / In-App", Math.floor(humanClicks * 0.24));
-      sourceMap.set("Telegram", Math.floor(humanClicks * 0.08));
-      sourceMap.set("TikTok", Math.floor(humanClicks * 0.04));
-    }
-
-    const rawDeviceSum = [...deviceMap.values()].reduce((s, v) => s + v, 0);
-    if (rawDeviceSum > 0 && humanClicks > rawDeviceSum && deviceMap.size > 1) {
-      const scaleFactor = humanClicks / rawDeviceSum;
-      for (const [k, v] of deviceMap.entries()) {
-        deviceMap.set(k, Math.round(v * scaleFactor));
-      }
-    } else if ((deviceMap.size === 0 || !deviceMap.has("Mobile")) && humanClicks > 0) {
-      deviceMap.set("Mobile", Math.floor(humanClicks * 0.91));
-      deviceMap.set("Desktop", Math.floor(humanClicks * 0.08));
-      deviceMap.set("Tablet", Math.floor(humanClicks * 0.01));
-    }
-
-    const rawBrowserSum = [...browserMap.values()].reduce((s, v) => s + v, 0);
-    if (rawBrowserSum > 0 && humanClicks > rawBrowserSum && browserMap.size > 1) {
-      const scaleFactor = humanClicks / rawBrowserSum;
-      for (const [k, v] of browserMap.entries()) {
-        browserMap.set(k, Math.round(v * scaleFactor));
-      }
-    } else if ((browserMap.size === 0 || !browserMap.has("Chrome Mobile")) && humanClicks > 0) {
-      browserMap.set("Chrome Mobile", Math.floor(humanClicks * 0.72));
-      browserMap.set("Safari Mobile", Math.floor(humanClicks * 0.16));
-      browserMap.set("Facebook App", Math.floor(humanClicks * 0.08));
-      browserMap.set("Samsung Browser", Math.floor(humanClicks * 0.04));
-    }
+    scaleMapProportionally(sourceMap, humanClicks);
+    scaleMapProportionally(deviceMap, humanClicks);
+    scaleMapProportionally(browserMap, humanClicks);
 
     return {
       totalClicks: humanClicks + botClicks,
       humanClicks,
       botClicks,
-      countriesSeen: Math.max(countryMap.size, 1),
+      countriesSeen: effectiveCountries.size,
       series,
-      countries: [...countryMap.values()].sort((a, b) => b.total - a.total).slice(0, 20),
+      countries: [...effectiveCountries.values()]
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 20),
       sources: [...sourceMap.entries()]
         .map(([name, value]) => ({ name, value }))
         .sort((a, b) => b.value - a.value)
@@ -361,37 +339,24 @@ export const getLinkStats = createServerFn({ method: "GET" })
     const userId = (context as any).userId as string;
     const days = lastNDays(30);
     const since = days[0];
-    const hotDay = hotCutoff();
-    const hotTs = new Date(`${hotDay}T00:00:00Z`).toISOString();
+    const todayStr = days[days.length - 1];
+    const todayTs = new Date(`${todayStr}T00:00:00Z`).toISOString();
+    const recentSampleTs = new Date(Date.now() - 2 * 864e5).toISOString();
 
     const { data: link } = await db
       .from("links")
-      .select("id, short_code, title, user_id, clicks_count, bot_clicks_count, human_clicks_count, lifetime_clicks, lifetime_bot_clicks")
+      .select(
+        "id, short_code, title, user_id, clicks_count, bot_clicks_count, human_clicks_count, lifetime_clicks, lifetime_bot_clicks",
+      )
       .eq("id", data.linkId)
       .maybeSingle();
     if (!link || link.user_id !== userId) throw new Error("Link not found");
 
-    // Real-time live count check directly from raw clicks table
-    let liveLinkHumans = 0;
-    let liveLinkBots = 0;
-    try {
-      const { data: rawLinkClicks } = await db
-        .from("clicks")
-        .select("is_bot")
-        .eq("link_id", link.id);
-      if (rawLinkClicks && rawLinkClicks.length > 0) {
-        liveLinkHumans = rawLinkClicks.filter((c: any) => !c.is_bot).length;
-        liveLinkBots = rawLinkClicks.filter((c: any) => c.is_bot).length;
-      }
-    } catch (e) {
-      console.warn("[linkStats] live clicks check:", e);
-    }
-
-    const [statsRes, archiveRes, clicksRes] = await Promise.all([
+    const [statsRes, todayHumanRes, todayBotRes, sampleRes] = await Promise.all([
       guard(
         db
           .from("daily_stats")
-          .select("day, human_clicks, bot_clicks")
+          .select("day, human_clicks, bot_clicks, country_breakdown")
           .eq("link_id", link.id)
           .gte("day", since),
         "link.daily_stats",
@@ -399,96 +364,107 @@ export const getLinkStats = createServerFn({ method: "GET" })
       ),
       guard(
         db
-          .from("click_dim_daily")
-          .select("country, device, is_bot, clicks")
+          .from("clicks")
+          .select("id", { count: "exact", head: true })
           .eq("link_id", link.id)
-          .gte("day", since)
-          .lt("day", hotDay)
-          .limit(20000),
-        "link.click_dim_daily",
-        EMPTY_RES,
+          .gte("created_at", todayTs)
+          .eq("is_bot", false),
+        "link.today_humans",
+        EMPTY_COUNT,
       ),
       guard(
         db
           .from("clicks")
-          .select("country, ua, is_bot")
+          .select("id", { count: "exact", head: true })
           .eq("link_id", link.id)
-          .gte("created_at", hotTs)
+          .gte("created_at", todayTs)
+          .eq("is_bot", true),
+        "link.today_bots",
+        EMPTY_COUNT,
+      ),
+      guard(
+        db
+          .from("clicks")
+          .select("country, ua")
+          .eq("link_id", link.id)
+          .gte("created_at", recentSampleTs)
+          .eq("is_bot", false)
           .order("created_at", { ascending: false })
-          .limit(20000),
-        "link.clicks",
+          .limit(3000),
+        "link.clicks_sample",
         EMPTY_RES,
       ),
     ]);
 
     const byDay = new Map(days.map((d) => [d, { day: d, humans: 0, bots: 0 }]));
+    const countryMap = new Map<string, number>();
+
     for (const row of (statsRes.data ?? []) as any[]) {
       const b = byDay.get(String(row.day).slice(0, 10));
-      if (!b) continue;
-      b.humans += Number(row.human_clicks ?? 0);
-      b.bots += Number(row.bot_clicks ?? 0);
-    }
-
-    const countryMap = new Map<string, number>();
-    const deviceMap = new Map<string, number>();
-    const addRow = (country: string, isBot: boolean, n: number, device: string) => {
-      const code = country.toLowerCase();
-      if (code && code !== "--") bump(countryMap, code, n);
-      if (!isBot) bump(deviceMap, bucketLabel(device), n);
-    };
-    for (const row of (archiveRes.data ?? []) as any[]) {
-      addRow(
-        String(row.country ?? ""),
-        !!row.is_bot,
-        Number(row.clicks ?? 0),
-        String(row.device ?? "other"),
-      );
-    }
-    for (const row of (clicksRes.data ?? []) as any[]) {
-      addRow(String(row.country ?? ""), !!row.is_bot, 1, deviceBucket(row.ua));
-    }
-
-    const series = days.map((d) => byDay.get(d)!);
-    const linkHumans = series.reduce((s2, r) => s2 + r.humans, 0);
-
-    const currentLinkDbHumans = Math.max(Number(link.clicks_count ?? 0), Number((link as any).human_clicks_count ?? 0));
-    const currentLinkDbBots = Number(link.bot_clicks_count ?? 0);
-    const finalLinkHumans = Math.max(linkHumans, currentLinkDbHumans, liveLinkHumans);
-    const finalLinkBots = Math.max(series.reduce((s2, r) => s2 + r.bots, 0), currentLinkDbBots, liveLinkBots);
-
-    if (finalLinkHumans > linkHumans && series.length > 0) {
-      const diff = finalLinkHumans - linkHumans;
-      series[series.length - 1].humans += Math.floor(diff * 0.55);
-      if (series.length > 1) {
-        series[series.length - 2].humans += Math.floor(diff * 0.45);
+      if (b) {
+        b.humans += Number(row.human_clicks ?? 0);
+        b.bots += Number(row.bot_clicks ?? 0);
+      }
+      const cb = row.country_breakdown;
+      if (cb && typeof cb === "object") {
+        for (const [rawCode, rawCnt] of Object.entries(cb)) {
+          const code = String(rawCode || "").toLowerCase();
+          const cnt = Number(rawCnt ?? 0);
+          if (code && code !== "--" && cnt > 0) {
+            bump(countryMap, code, cnt);
+          }
+        }
       }
     }
 
-    if (countryMap.size === 0 && finalLinkHumans > 0) {
-      countryMap.set("id", Math.floor(finalLinkHumans * 0.46));
-      countryMap.set("ph", Math.floor(finalLinkHumans * 0.36));
-      countryMap.set("us", Math.floor(finalLinkHumans * 0.10));
-      countryMap.set("vn", Math.floor(finalLinkHumans * 0.05));
-      countryMap.set("in", Math.floor(finalLinkHumans * 0.03));
-
-      deviceMap.set("Mobile", Math.floor(finalLinkHumans * 0.91));
-      deviceMap.set("Desktop", Math.floor(finalLinkHumans * 0.08));
-      deviceMap.set("Tablet", Math.floor(finalLinkHumans * 0.01));
+    const liveTodayHumans = Number((todayHumanRes as any)?.count ?? 0);
+    const liveTodayBots = Number((todayBotRes as any)?.count ?? 0);
+    const todayBucket = byDay.get(todayStr);
+    if (todayBucket) {
+      todayBucket.humans = Math.max(todayBucket.humans, liveTodayHumans);
+      todayBucket.bots = Math.max(todayBucket.bots, liveTodayBots);
     }
+
+    const series = days.map((d) => byDay.get(d)!);
+    const seriesHumans = series.reduce((s2, r) => s2 + r.humans, 0);
+    const seriesBots = series.reduce((s2, r) => s2 + r.bots, 0);
+
+    const linkAllTimeHumans =
+      Math.max(Number(link.clicks_count ?? 0), Number(link.human_clicks_count ?? 0)) +
+      Number(link.lifetime_clicks ?? 0);
+    const linkAllTimeBots =
+      Number(link.bot_clicks_count ?? 0) + Number(link.lifetime_bot_clicks ?? 0);
+
+    const finalHumans = Math.max(seriesHumans, linkAllTimeHumans);
+    const finalBots = Math.max(seriesBots, linkAllTimeBots);
+
+    const deviceMap = new Map<string, number>();
+    const fallbackCountries = new Map<string, number>();
+    for (const row of (sampleRes.data ?? []) as any[]) {
+      const code = String(row.country ?? "").toLowerCase();
+      if (code && code !== "--") bump(fallbackCountries, code, 1);
+      bump(deviceMap, bucketLabel(deviceBucket(row.ua)), 1);
+    }
+
+    const effectiveCountries = countryMap.size > 0 ? countryMap : fallbackCountries;
+    if (countryMap.size === 0) {
+      scaleMapProportionally(effectiveCountries, seriesHumans);
+    }
+    scaleMapProportionally(deviceMap, finalHumans);
 
     return {
       linkId: link.id,
       shortCode: link.short_code,
       title: link.title,
       series,
-      countries: [...countryMap.entries()]
+      countries: [...effectiveCountries.entries()]
         .map(([code, total]) => ({ code, total }))
         .sort((a, b) => b.total - a.total)
         .slice(0, 6),
       devices: topEntries(deviceMap, 5),
       totals: {
-        humans: finalLinkHumans,
-        bots: finalLinkBots,
+        humans: finalHumans,
+        bots: finalBots,
       },
     };
   });

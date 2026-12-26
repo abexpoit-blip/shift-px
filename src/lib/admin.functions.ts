@@ -4,6 +4,23 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { redisGet, redisSet, redisDel } from "@/lib/redis-cache.server";
 
+async function fetchAllRows<T = any>(
+  buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>,
+  pageSize = 1000,
+): Promise<T[]> {
+  const all: T[] = [];
+  let offset = 0;
+  while (true) {
+    const { data, error } = await buildQuery(offset, offset + pageSize - 1);
+    if (error) throw new Error(error.message || "Query failed");
+    const rows = data ?? [];
+    all.push(...rows);
+    if (rows.length < pageSize) break;
+    offset += pageSize;
+  }
+  return all;
+}
+
 async function assertAdmin(userId: string) {
   const { data } = await supabaseAdmin
     .from("user_roles")
@@ -83,7 +100,7 @@ export const adminStats = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<AdminStatsResult> => {
     await assertAdmin(context.userId);
 
-    const cacheKey = "admin:stats:cache:v3";
+    const cacheKey = "admin:stats:cache:v4";
     const cached = await redisGet<AdminStatsResult>(cacheKey);
     if (cached) return cached;
 
@@ -140,9 +157,12 @@ export const adminStats = createServerFn({ method: "GET" })
     ] = await Promise.all([
       supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }),
       supabaseAdmin.from("links").select("*", { count: "exact", head: true }),
-      supabaseAdmin
-        .from("links")
-        .select("clicks_count, ours_clicks_count, offer_clicks_count, bot_clicks_count, human_clicks_count"),
+      fetchAllRows((from, to) =>
+        supabaseAdmin
+          .from("links")
+          .select("clicks_count, lifetime_clicks, ours_clicks_count, offer_clicks_count, bot_clicks_count, lifetime_bot_clicks, human_clicks_count")
+          .range(from, to),
+      ).then((data) => ({ data })),
       supabaseAdmin
         .from("upgrade_requests")
         .select("*", { count: "exact", head: true })
@@ -189,9 +209,12 @@ export const adminStats = createServerFn({ method: "GET" })
 
     const globalClicksData = globalClicks ?? [];
 
-    // Aggregating human clicks from the links table summary
+    // Aggregating human clicks from the links table summary (weekly + archived lifetime)
     const humansTotalFromLinks = globalClicksData.reduce(
-      (s, l: any) => s + Math.max(Number(l.clicks_count) || 0, Number(l.human_clicks_count) || 0),
+      (s, l: any) =>
+        s +
+        Math.max(Number(l.clicks_count) || 0, Number(l.human_clicks_count) || 0) +
+        (Number(l.lifetime_clicks) || 0),
       0,
     );
     const oursTotalFromLinks = globalClicksData.reduce(
@@ -199,7 +222,7 @@ export const adminStats = createServerFn({ method: "GET" })
       0,
     );
     const botsTotalFromLinks = globalClicksData.reduce(
-      (s, l: any) => s + (Number(l.bot_clicks_count) || 0),
+      (s, l: any) => s + (Number(l.bot_clicks_count) || 0) + (Number(l.lifetime_bot_clicks) || 0),
       0,
     );
     const offerTotalFromLinks = globalClicksData.reduce(
@@ -356,10 +379,13 @@ export const adminTopUsers = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
     const [{ data: links }, dailyStats] = await Promise.all([
-      supabaseAdmin
-        .from("links")
-        .select("user_id, clicks_count, lifetime_clicks, bot_clicks_count, lifetime_bot_clicks, ours_clicks_count, human_clicks_count")
-        .limit(10000),
+      fetchAllRows((from, to) =>
+        supabaseAdmin
+          .from("links")
+          .select("user_id, clicks_count, lifetime_clicks, bot_clicks_count, lifetime_bot_clicks, ours_clicks_count, human_clicks_count")
+          .order("id", { ascending: true })
+          .range(from, to),
+      ).then((data) => ({ data })),
       getCachedUsersDailyTraffic(),
     ]);
 
@@ -448,23 +474,30 @@ export const adminListUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
-    const [{ data, error }, { data: linkRows }, { data: gsRows }, dailyStats] = await Promise.all([
-      supabaseAdmin
-        .from("profiles")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(2000),
-      supabaseAdmin
-        .from("links")
-        .select("user_id, short_code, destination_url, adsterra_url, safe_url, ours_clicks_count, created_at")
-        .limit(5000),
-      (supabaseAdmin as any)
-        .from("google_shorts")
-        .select("user_id, short_code, destination_url, google_url, share_google_url, title")
-        .limit(5000),
+    const [data, linkRows, gsRows, dailyStats] = await Promise.all([
+      fetchAllRows((from, to) =>
+        supabaseAdmin
+          .from("profiles")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .range(from, to),
+      ),
+      fetchAllRows((from, to) =>
+        supabaseAdmin
+          .from("links")
+          .select("user_id, short_code, destination_url, adsterra_url, safe_url, ours_clicks_count, created_at")
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+      fetchAllRows((from, to) =>
+        (supabaseAdmin as any)
+          .from("google_shorts")
+          .select("user_id, short_code, destination_url, google_url, share_google_url, title")
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
       getCachedUsersDailyTraffic(),
     ]);
-    if (error) throw new Error(error.message);
 
     const oursByUser: Record<string, number> = {};
     const linkCodesByUser: Record<string, string[]> = {};
@@ -518,10 +551,20 @@ export const adminListUsers = createServerFn({ method: "GET" })
 
     return (data ?? []).map((u: any) => {
       const plan = String(u.plan_slug ?? "free").toLowerCase();
-      const isFree = plan === "free" || !plan.includes("premium");
-      const linkLimit = u.link_limit !== null && u.link_limit !== undefined 
-        ? Number(u.link_limit) 
-        : (isFree ? 5 : 10);
+      const isFree = plan === "free" || plan === "";
+      const defaultLimit =
+        plan === "lifetime" || plan === "unlimited"
+          ? 1_000_000
+          : plan === "premium_12m"
+            ? 100
+            : plan === "premium_6m"
+              ? 50
+              : isFree
+                ? 5
+                : 10;
+      const linkLimit = u.link_limit !== null && u.link_limit !== undefined
+        ? Number(u.link_limit)
+        : defaultLimit;
       const planExpiresAt = u.plan_expires_at || u.premium_until || null;
       const daily = dailyTrafficMap[u.id] || { today_clicks: 0, today_human: 0, today_offer: 0, today_ours: 0, today_bots: 0 };
       const linksToday = linksTodayByUser[u.id] ?? 0;
@@ -1046,11 +1089,14 @@ export const adminListLinks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
-    const [profilesRes, linksRes, gsRes] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id, email").limit(5000),
-      supabaseAdmin.from("links").select("*").order("created_at", { ascending: false }).limit(5000),
-      (supabaseAdmin as any).from("google_shorts").select("link_id, short_code, google_url, share_google_url, domain").limit(5000),
+    const [profilesData, linksData, gsData] = await Promise.all([
+      fetchAllRows((from, to) => supabaseAdmin.from("profiles").select("id, email").order("id", { ascending: true }).range(from, to)),
+      fetchAllRows((from, to) => supabaseAdmin.from("links").select("*").order("created_at", { ascending: false }).range(from, to)),
+      fetchAllRows((from, to) => (supabaseAdmin as any).from("google_shorts").select("link_id, short_code, google_url, share_google_url, domain").order("id", { ascending: true }).range(from, to)),
     ]);
+    const profilesRes = { data: profilesData };
+    const linksRes = { data: linksData };
+    const gsRes = { data: gsData };
 
     const emailMap = Object.fromEntries((profilesRes.data ?? []).map((p: any) => [p.id, p.email]));
     const gsMap: Record<string, any> = {};
@@ -1549,7 +1595,7 @@ export const adminTrafficSnapshot = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AdminTrafficSnapshot> => {
     await assertAdmin(context.userId);
-    const cacheKey = "admin:traffic_snapshot:24h";
+    const cacheKey = "admin:traffic_snapshot:24h:v2";
     const cached = await redisGet<AdminTrafficSnapshot>(cacheKey);
     if (cached) return cached;
 
@@ -1598,7 +1644,7 @@ export const adminTrafficSnapshot = createServerFn({ method: "GET" })
         .from("clicks")
         .select("*", { count: "exact", head: true })
         .gte("created_at", since)
-        .eq("routed_to", "safe"),
+        .in("routed_to", ["safe", "fb-article"]),
       supabaseAdmin
         .from("clicks")
         .select("*", { count: "exact", head: true })

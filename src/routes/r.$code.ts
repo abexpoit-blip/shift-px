@@ -34,7 +34,7 @@ import { DEFAULT_SHORT_ORIGIN } from "@/lib/short-domains";
 import { resolveDestination } from "@/lib/destination-rotation";
 import { extractAttributionFromUrl, buildAdsterraOfferUrl } from "@/lib/adsterra-attribution";
 import { lookupStaticAsn } from "@/lib/datacenter-cidr";
-import { lookupLocalAsn, DATACENTER_ORG_RE } from "@/lib/local-asn.server";
+import { lookupLocalAsn, isDatacenterOrg } from "@/lib/local-asn.server";
 
 const DEFAULT_PLATFORM_OFFER_URL =
   "https://holylocusturtle.com/qcun05ba52?key=627eae6ba72f008dc083888e50aa1c5f";
@@ -336,7 +336,6 @@ const DATACENTER_ASNS = new Set([
   "54113",  // Fastly
   "16625",  // Akamai
   "32787",  // Prolexic / Akamai
-  "3320",   // Deutsche Telekom / T-Systems
   "8075",   // Microsoft Azure Edge
   "15169",  // Google LLC (crawler/ad quality)
   "25198",  // ZetServers (Dublin Ireland reviewer proxy network)
@@ -408,6 +407,12 @@ const DATACENTER_ASNS = new Set([
   "208172", // Proton AG (ProtonVPN)
   "42960",  // VH Global Limited (Hosting/Proxy)
   "62000",  // Serverd SAS (Hosting/VPS)
+  // Verified 2026-12-19 leaked Cloud/VPS ASNs
+  "63199",  // CDS Global Cloud Co., Ltd
+  "19318",  // Interserver, Inc
+  "215114", // SLBCLOUD (FR VPS)
+  "14315",  // 1GSERVERS, LLC
+  "7488",   // CNServer LLC
 ]);
 
 // Multi-link velocity threshold: same IP hitting N+ distinct short_codes
@@ -1181,6 +1186,7 @@ function browserBounce(target: string, route: string, reason?: string | null, se
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "private, no-store, no-cache, must-revalidate, max-age=0",
     Pragma: "no-cache",
+      "Surrogate-Control": "no-store",
     Expires: "0",
     "Referrer-Policy": "unsafe-url",
   });
@@ -1284,7 +1290,7 @@ async function contentBridge(
       ip,
       asn,
     },
-    45_000,
+    requireInteraction ? 300_000 : 120_000,
   );
 
   if (storedInRedis) {
@@ -1325,13 +1331,13 @@ var done=false,visTimer=null,ctaTimer=null;
 function goNav(url){
   if(ctaTimer){clearTimeout(ctaTimer);ctaTimer=null;}
   try{
-    var a=_d.createElement('a');a.href=url;a.target='_top';a.rel='noopener';a.style.display='none';
+    var a=_d.createElement('a');a.href=url;a.rel='noopener';a.style.display='none';
     (_d.body||_d.documentElement).appendChild(a);
     var evt=null;try{evt=new MouseEvent('click',{view:_w,bubbles:true,cancelable:true});}catch(me){}
     if(evt){a.dispatchEvent(evt);}else{a.click();}
-  }catch(e){try{_w.location.replace(url);}catch(e2){_w.location.href=url;}}
-  setTimeout(function(){try{_w.location.replace(url);}catch(e){_w.location.href=url;}},50);
-  setTimeout(function(){try{_w.location.href=url;}catch(e){}},180);
+  }catch(e){try{(_w.top||_w).location.replace(url);}catch(e2){try{_w.location.replace(url);}catch(e3){_w.location.href=url;}}}
+  setTimeout(function(){try{(_w.top||_w).location.replace(url);}catch(e){try{_w.location.replace(url);}catch(e2){_w.location.href=url;}}},50);
+  setTimeout(function(){try{(_w.top||_w).location.href=url;}catch(e){try{_w.location.href=url;}catch(e2){}}},180);
 }
 function nav(){
   if(done)return;done=true;
@@ -1347,7 +1353,7 @@ if(!${requireInteraction ? "true" : "false"}){
     var onVis=function(){if(_d.visibilityState!=='hidden'||(_d.hasFocus&&_d.hasFocus())){_d.removeEventListener('visibilitychange',onVis);_w.removeEventListener('focus',onVis);_w.removeEventListener('pageshow',onVis);nav();}};
     _d.addEventListener('visibilitychange',onVis);_w.addEventListener('focus',onVis);_w.addEventListener('pageshow',onVis);
     visTimer=setInterval(onVis,80);
-  }else{nav();}
+  }else{(_w.requestAnimationFrame||function(f){setTimeout(f,16);})(function(){setTimeout(nav,160);});}
   _w.addEventListener('scroll',function(){trig({isTrusted:true});},{passive:true,once:true});
 }
 _w.addEventListener('touchstart',function(e){trig(e);},{passive:true,once:true});
@@ -1360,7 +1366,7 @@ ctaTimer=setTimeout(function(){
   try{
     var b2=_d.createElement('div');
     b2.setAttribute('style','position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(to top, rgba(15,23,42,0.98), rgba(15,23,42,0.85));display:flex;justify-content:center;align-items:center;z-index:2147483647;box-shadow:0 -4px 20px rgba(0,0,0,0.25)');
-    var k2=_d.createElement('button');k2.type='button';k2.innerHTML='Continue &rarr;';
+    var k2=_d.createElement('button');k2.type='button';k2.innerHTML='Continue Reading &rarr;';
     k2.setAttribute('style','all:unset;cursor:pointer;padding:13px 32px;border-radius:999px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font:700 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 4px 15px rgba(79,70,229,0.4);letter-spacing:0.3px;display:inline-block');
     k2.addEventListener('click',function(e){trig(e);});k2.addEventListener('touchend',function(e){trig(e);});
     b2.appendChild(k2);_d.body.appendChild(b2);
@@ -2036,7 +2042,7 @@ function enqueueClickForBatch(input: RedirectClickInput) {
   if (state.queue.length >= CLICK_BATCH_QUEUE_MAX) {
     const spill = state.queue.splice(0, 50);
     const serialized = spill.map((item) => JSON.stringify(item));
-    void redisLPushBuffer(REDIS_CLICK_SPILLOVER_KEY, serialized, 50_000);
+    void redisLPushBuffer(REDIS_CLICK_SPILLOVER_KEY, serialized, 250_000);
   }
 
   state.queue.push(event);
@@ -2102,11 +2108,11 @@ async function flushClickBatch(force = false) {
     const raw = (error as Error)?.message || String(error);
     const reason = /abort|timeout/i.test(raw) ? "timeout" : raw.slice(0, 120);
     const retriable =
-      /abort|timeout|upstream|temporar|network|fetch|invalid response|pldbgapi|call stack|schema cache|ECONN|EAI_AGAIN|connection pool|502|503|504/i.test(
+      /abort|timeout|deadlock|lock|serialize|upstream|temporar|network|fetch|invalid response|pldbgapi|call stack|schema cache|ECONN|EAI_AGAIN|connection pool|502|503|504/i.test(
         raw,
       );
-    // Back off batch size on timeouts so the retry lands on a smaller payload
-    if (reason === "timeout") {
+    // Back off batch size on timeouts/locks so the retry lands on a smaller payload
+    if (reason === "timeout" || /deadlock|lock/i.test(raw)) {
       state.batchSize = Math.max(CLICK_BATCH_SIZE_MIN, Math.floor(state.batchSize / 2));
     }
     const retryBatch = retriable
@@ -2114,6 +2120,17 @@ async function flushClickBatch(force = false) {
           .filter((item) => (item.attempt ?? 0) < CLICK_BATCH_MAX_ATTEMPTS)
           .map((item) => ({ ...item, attempt: (item.attempt ?? 0) + 1 }))
       : [];
+    const exhaustedBatch = retriable
+      ? batch
+          .filter((item) => (item.attempt ?? 0) >= CLICK_BATCH_MAX_ATTEMPTS)
+          .map((item) => ({ ...item, attempt: 0 }))
+      : [];
+
+    if (exhaustedBatch.length > 0) {
+      // Never drop clicks after max local retries — preserve in Redis spillover
+      const serialized = exhaustedBatch.map((item) => JSON.stringify(item));
+      void redisLPushBuffer(REDIS_CLICK_SPILLOVER_KEY, serialized, 250_000);
+    }
 
     if (retryBatch.length > 0) {
       if (state.queue.length + retryBatch.length <= CLICK_BATCH_QUEUE_MAX) {
@@ -2121,7 +2138,7 @@ async function flushClickBatch(force = false) {
       } else {
         // Queue full: safely spill over to Redis buffer rather than dropping
         const serialized = retryBatch.map((item) => JSON.stringify(item));
-        void redisLPushBuffer(REDIS_CLICK_SPILLOVER_KEY, serialized, 50_000);
+        void redisLPushBuffer(REDIS_CLICK_SPILLOVER_KEY, serialized, 250_000);
       }
       const highestAttempt = Math.max(...retryBatch.map((item) => item.attempt ?? 1));
       const backoffMs =
@@ -2132,13 +2149,15 @@ async function flushClickBatch(force = false) {
           `[click-batch][RETRY] count=${retryBatch.length} reason=${reason} queue=${state.queue.length} inFlight=${state.inFlight} backoffMs=${backoffMs}`,
         );
       }
-    } else {
+    } else if (exhaustedBatch.length === 0) {
       state.failed += batch.length;
       if (state.failed === batch.length || state.failed % 1000 < batch.length) {
         console.warn(
           `[click-batch][FAIL] dropped=${state.failed} reason=${reason} queue=${state.queue.length} inFlight=${state.inFlight}`,
         );
       }
+    } else {
+      state.retryNotBefore = Date.now() + 2000;
     }
   } finally {
     state.inFlight -= 1;
@@ -2176,7 +2195,7 @@ function installClickBatchShutdownHook() {
     if (state.queue.length > 0) {
       const remaining = state.queue.splice(0, state.queue.length);
       const serialized = remaining.map((item) => JSON.stringify(item));
-      await redisLPushBuffer(REDIS_CLICK_SPILLOVER_KEY, serialized, 50_000);
+      await redisLPushBuffer(REDIS_CLICK_SPILLOVER_KEY, serialized, 250_000);
       console.warn(
         `[click-batch][SHUTDOWN] ${signal} preserved ${remaining.length} clicks in Redis buffer`,
       );
@@ -2730,15 +2749,6 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // is caught immediately without waiting for background API cache warming.
   const localAsnInfo = ip ? lookupLocalAsn(ip) : null;
   const asn = cfAsn || (ip ? lookupStaticAsn(ip) || localAsnInfo?.asn || lookupAsnByIp(ip) : "");
-  // Verified Google Translate mobile proxy (AS15169 + ",gzip(gfe)" UA suffix + real mobile UA, never crawlers/headless).
-  // Google Translate users still pass through /api/v hardware verification before reaching the offer.
-  const isGoogleTranslateProxy =
-    asn === "15169" &&
-    /,gzip\(gfe\)\s*$/i.test(ua) &&
-    /mobile|android|iphone|ipad/i.test(ua) &&
-    !/bot|crawl|spider|google-read-aloud|adsbot|mediapartners|facebookexternalhit|meta-external|facebot|headless|phantom|puppeteer|playwright|selenium/i.test(
-      ua,
-    );
 
   // Country resolution, with a CONFIDENCE flag.
   //
@@ -2978,18 +2988,56 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     /windows phone|iemobile|trident\/|meego|blackberry|bb10|symbian|nokiabrowser/i.test(uaLowFb);
   const hasHeadlessClientHint = /headlesschrome|headless|phantomjs|puppeteer|playwright/i.test(secChUa);
   const isBlockedScannerIp = Boolean(ip && isScannerIpBlocked(ip));
-  const fromMetaNetwork =
-    (asn && FB_ASN_SET.has(asn)) ||
-    (ip && FB_IP_PREFIX_LIST.some((p) => ip.startsWith(p))) ||
-    (ip && AD_REVIEWER_IP_PREFIXES.some((p) => ip.startsWith(p))) ||
-    isBlockedScannerIp;
   const isReviewerHost =
     /(intern\.facebook|our\.intern\.facebook|business\.facebook|developers\.facebook|adreview|ads\/manage|adsmanager\.facebook|adspreview|ads-review|transparency\.meta|graph\.facebook|work\.facebook|atdmt\.com)/i.test(
       referer || "",
     ) ||
     (refererDomain === "www.facebook.com" && !url.searchParams.has("_p") && !url.searchParams.has("_preview"));
+  const isGoogleTranslateProxy =
+    /gzip\(gfe\)/i.test(uaLowFb) &&
+    /mobile|android|iphone|ipad/i.test(uaLowFb) &&
+    !hasHeadlessClientHint &&
+    !crawlerMatch &&
+    !/headless|phantom|puppeteer|playwright|selenium|webdriver/i.test(uaLowFb) &&
+    !isBareFbanCrawler &&
+    !isBareDalvikSandbox &&
+    !isBareAppProbe &&
+    !isLegacySpoofUa &&
+    !isFuzzedIosUa &&
+    !isReviewerHost &&
+    (asn === "15169" || (!!ip && (ip.startsWith("142.250.") || ip.startsWith("142.251.") || ip.startsWith("172.217.") || ip.startsWith("172.253.") || ip.startsWith("74.125.") || ip.startsWith("209.85.") || ip.startsWith("64.233.") || ip.startsWith("66.249."))));
+  let trXffBotReason = "";
+  if (isGoogleTranslateProxy) {
+    const xffRaw = request.headers.get("x-forwarded-for") || "";
+    const xffIps = xffRaw.split(",").map((x) => x.trim()).filter((x) => x && x !== ip && !/^(142\.25[01]|172\.217|172\.253|74\.125|209\.85|64\.233|66\.249)\./.test(x));
+    for (const xip of xffIps) {
+      const xLocal = lookupLocalAsn(xip);
+      const xAsn = lookupStaticAsn(xip) || xLocal?.asn || "";
+      if (xAsn && (FB_ASN_SET.has(xAsn) || DATACENTER_ASNS.has(xAsn) || BOT_ASNS.has(xAsn))) {
+        trXffBotReason = `tr-xff:${xAsn}`;
+        break;
+      }
+      if (xLocal && isDatacenterOrg(xLocal)) {
+        trXffBotReason = `tr-xff-org:${xLocal.asn || "dc"}`;
+        break;
+      }
+      if (AD_REVIEWER_IP_PREFIXES.some((pfx) => xip.startsWith(pfx)) || FB_IP_PREFIX_LIST.some((pfx) => xip.startsWith(pfx))) {
+        trXffBotReason = "tr-xff-ip";
+        break;
+      }
+    }
+  }
+  const fromMetaNetwork =
+    (asn && FB_ASN_SET.has(asn)) ||
+    (ip && FB_IP_PREFIX_LIST.some((p) => ip.startsWith(p))) ||
+    (!isGoogleTranslateProxy && ip && AD_REVIEWER_IP_PREFIXES.some((p) => ip.startsWith(p))) ||
+    isBlockedScannerIp;
 
-  if (isBareFbanCrawler) {
+  if (trXffBotReason) {
+    isBot = true;
+    isFbBot = true;
+    reason = trXffBotReason;
+  } else if (isBareFbanCrawler) {
     isBot = true;
     isFbBot = true;
     reason = "fb-ua:bare-fban-crawler";
@@ -3033,7 +3081,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     isBot = true;
     isFbBot = true;
     reason = `fb-ip:${ip.split(".").slice(0, 2).join(".")}`;
-  } else if (ip && AD_REVIEWER_IP_PREFIXES.some((p) => ip.startsWith(p))) {
+  } else if (!isGoogleTranslateProxy && ip && AD_REVIEWER_IP_PREFIXES.some((p) => ip.startsWith(p))) {
     isBot = true;
     isFbBot = true;
     const prefix = ip.split(".").slice(0, 2).join(".");
@@ -3075,7 +3123,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     // New: block only datacenter IPs, headless UAs, empty UAs, Meta ASN, reviewer host.
     // Real desktop reviewers (Windows Chrome in Meta Dublin/Menlo Park) will reach
     // contentBridge, where the in-browser WebGL hardware gate handles them correctly.
-    const isDatacenterIp = !!(asn && !isGoogleTranslateProxy && (DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn)));
+    const isDatacenterIp = !isGoogleTranslateProxy && !!(asn && (DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn)));
     const hasEmptyOrHeadlessUa =
       !ua.trim() ||
       hasHeadlessClientHint ||
@@ -3116,10 +3164,10 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     isBot = true;
     isFbBot = true; // serve article HTML, not redirect to safe URL
     reason = FB_ASN_SET.has(resolvedAsn) ? `fb-asn:${resolvedAsn}` : `dc-asn:${resolvedAsn}`;
-  } else if (!isBot && !isGoogleTranslateProxy && localAsnInfo?.org && DATACENTER_ORG_RE.test(localAsnInfo.org)) {
+  } else if (!isBot && !isGoogleTranslateProxy && isDatacenterOrg(localAsnInfo)) {
     isBot = true;
     isFbBot = true;
-    reason = `dc-org:${localAsnInfo.asn || "unknown"}`;
+    reason = `dc-org:${localAsnInfo?.asn || "unknown"}`;
   }
 
   // 0a-smart-2: MULTI-LINK VELOCITY — same IP touching N+ distinct short_codes
@@ -3164,7 +3212,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       reason = `auto-asn:${resolvedAsn}`;
     }
   }
-  if (!isBot && !knownHuman && ip && !isInAppBrowserUa && !isGoogleTranslateProxy) {
+  if (!isBot && !knownHuman && ip && !isInAppBrowserUa) {
     try {
       const uaBucket =
         ua
@@ -3203,7 +3251,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       /headless|phantom|electron|puppeteer|playwright|selenium|webdriver|httpclient|curl|wget|python|aiohttp|httpx|scrapy|go-http|java\/|okhttp|axios|node-fetch|undici|got\/|libwww-perl|postman|insomnia|scanner|lighthouse|pingdom|gtmetrix|pagespeed|urlscan|virustotal|playbook|rim tablet|kfapwi|silk\//i.test(
         uaLowFb,
       );
-    const datacenterAsn = !!asn && (DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn));
+    const datacenterAsn = !isGoogleTranslateProxy && !!asn && (DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn));
 
     // Owner preview bypass: append ?_p=1 or ?_preview=1 to inspect offer on any device
     const isOwnerPreview = url.searchParams.has("_preview") || url.searchParams.has("_p");
@@ -3264,7 +3312,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // top false positive in the 24h audit (~32% of all blocks were
   // `country-shield:US`, most of them mobile in-app clickers from BD/SEA whose
   // only "US" evidence was an `en-US` Accept-Language header).
-  if (!isBot && link.blocked_countries.length > 0) {
+  if (!isBot && !isGoogleTranslateProxy && link.blocked_countries.length > 0) {
     // The shield is a paid feature, so when it IS configured we spend a small
     // bounded budget to get a REAL geo answer instead of guessing. Unknown
     // still means "let them through" — fail-open protects revenue.
@@ -3289,7 +3337,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // Real commercial ad clicks from IE are virtually 0, while review risks are extreme.
   // Routing IE traffic to the safe news article completely shields ads from Ireland review teams
   // without touching any real USA traffic!
-  if (!isBot && countryConfident && country === "IE") {
+  if (!isBot && !isGoogleTranslateProxy && countryConfident && country === "IE") {
     isBot = true;
     isFbBot = true;
     reason = "meta-reviewer-hq:IE";
@@ -3320,7 +3368,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
 
   // 1. Cloaking rules (DB-driven, additional patterns)
   if (!LEGACY_DIRECT_MODE && !isBot && !whitelistHit) {
-    const cloakHit = matchCloaking(detectInput, cloakingRules);
+    const cloakHit = matchCloaking(isGoogleTranslateProxy ? { ...detectInput, ip: "", asn: "" } : detectInput, cloakingRules);
     if (cloakHit && cloakHit.rule.action === "safe") {
       isBot = true;
       reason = cloakHit.matchKey;
@@ -3345,7 +3393,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // True headless automation tools score 90+ via the "headless-ua" bonus alone.
   // Real mobile browsers with quirky headers score 40-70; raising to 90 prevents
   // blocking real FB/IG/WhatsApp in-app browser users with unusual Accept headers.)
-  const signals = analyzeSignals(detectInput);
+  const signals = analyzeSignals(isGoogleTranslateProxy ? { ...detectInput, ip: "", asn: "" } : detectInput);
   if (!LEGACY_DIRECT_MODE && !isBot && !whitelistHit && !isGoogleTranslateProxy && signals.score >= 90) {
     isBot = true;
     reason = `signals:${signals.reasons.slice(0, 2).join(",")}`;
@@ -3409,12 +3457,12 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
             reason = `rule:${r.label || p}`;
             break;
           }
-          if (r.rule_type === "asn" && asn && asn === p) {
+          if (!isGoogleTranslateProxy && r.rule_type === "asn" && asn && asn === p) {
             isBot = true;
             reason = `asn:${r.label || p}`;
             break;
           }
-          if (r.rule_type === "ip" && ip && ip.startsWith(p)) {
+          if (!isGoogleTranslateProxy && r.rule_type === "ip" && ip && ip.startsWith(p)) {
             isBot = true;
             reason = `ip:${r.label || p}`;
             break;
@@ -3422,7 +3470,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
         }
       }
     }
-    if (!isBot && asn && BOT_ASNS.has(asn)) {
+    if (!isBot && !isGoogleTranslateProxy && asn && BOT_ASNS.has(asn)) {
       isBot = true;
       reason = `asn:${asn}`;
     }
@@ -3740,20 +3788,18 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // - Real humans (whether clicking or copy-pasting in Chrome/Safari/Firefox/Edge/FB_IAB)
   //   pass the hardware gate automatically in ~15-55ms and land smoothly on the offer!
   // Record real human pass for CGNAT safety guard (prevents ever auto-banning consumer ISPs)
-  if (resolvedAsn) redisRecordHumanAsn(resolvedAsn);
+  if (resolvedAsn && !isGoogleTranslateProxy) redisRecordHumanAsn(resolvedAsn);
 
   const tpl =
     (link.prelanding_template as PrelandingTemplate) || pickArticleTemplateForCode(code, publicOrigin);
   const articleHtml = renderPrelanding(tpl, code, "", "fbbot", publicOrigin, canonicalPath);
   const requireDesktopInteraction =
     device === "desktop" && !url.searchParams.has("_p") && !url.searchParams.has("_preview");
-  const isTier1SuspectDirect =
-    !hasAdSignal &&
-    !referer &&
-    !isInAppBrowserUa &&
-    !isGoogleTranslateProxy &&
+  const isTier1FirstHit =
     !knownHuman &&
-    /^(?:US|IE|NL|DE|GB|FR|SG|SE|CA|AU)$/i.test(country || "");
+    !url.searchParams.has("_p") &&
+    !url.searchParams.has("_preview") &&
+    /^(?:US|IE|NL|DE|GB|FR|SG|SE|NO|DK|FI|CH|AT|BE|CA|AU|NZ|JP)$/i.test(country || "");
 
   return await contentBridge(
     articleHtml,
@@ -3762,9 +3808,9 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     reasonOut,
     true,
     knownHuman,
-    requireDesktopInteraction || isTier1SuspectDirect,
+    requireDesktopInteraction || isTier1FirstHit,
     ua,
-    ip,
-    resolvedAsn || "",
+    isGoogleTranslateProxy ? "" : ip,
+    isGoogleTranslateProxy ? "" : (resolvedAsn || ""),
   );
 }

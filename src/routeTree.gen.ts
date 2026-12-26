@@ -48,6 +48,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedNoticesRouteImport } from './routes/_authenticated/notices'
 import { Route as AuthenticatedLinksRouteImport } from './routes/_authenticated/links'
 import { Route as AuthenticatedLeaderboardRouteImport } from './routes/_authenticated/leaderboard'
+import { Route as AuthenticatedGoogleTranslateRouteImport } from './routes/_authenticated/google-translate'
 import { Route as AuthenticatedGoogleShortsRouteImport } from './routes/_authenticated/google-shorts'
 import { Route as AuthenticatedDomainsRouteImport } from './routes/_authenticated/domains'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
@@ -262,6 +263,12 @@ const AuthenticatedLeaderboardRoute =
     path: '/leaderboard',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedGoogleTranslateRoute =
+  AuthenticatedGoogleTranslateRouteImport.update({
+    id: '/google-translate',
+    path: '/google-translate',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedGoogleShortsRoute =
   AuthenticatedGoogleShortsRouteImport.update({
     id: '/google-shorts',
@@ -390,6 +397,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/domains': typeof AuthenticatedDomainsRoute
   '/google-shorts': typeof AuthenticatedGoogleShortsRoute
+  '/google-translate': typeof AuthenticatedGoogleTranslateRoute
   '/leaderboard': typeof AuthenticatedLeaderboardRoute
   '/links': typeof AuthenticatedLinksRoute
   '/notices': typeof AuthenticatedNoticesRoute
@@ -447,6 +455,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/domains': typeof AuthenticatedDomainsRoute
   '/google-shorts': typeof AuthenticatedGoogleShortsRoute
+  '/google-translate': typeof AuthenticatedGoogleTranslateRoute
   '/leaderboard': typeof AuthenticatedLeaderboardRoute
   '/links': typeof AuthenticatedLinksRoute
   '/notices': typeof AuthenticatedNoticesRoute
@@ -507,6 +516,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/domains': typeof AuthenticatedDomainsRoute
   '/_authenticated/google-shorts': typeof AuthenticatedGoogleShortsRoute
+  '/_authenticated/google-translate': typeof AuthenticatedGoogleTranslateRoute
   '/_authenticated/leaderboard': typeof AuthenticatedLeaderboardRoute
   '/_authenticated/links': typeof AuthenticatedLinksRoute
   '/_authenticated/notices': typeof AuthenticatedNoticesRoute
@@ -567,6 +577,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/domains'
     | '/google-shorts'
+    | '/google-translate'
     | '/leaderboard'
     | '/links'
     | '/notices'
@@ -624,6 +635,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/domains'
     | '/google-shorts'
+    | '/google-translate'
     | '/leaderboard'
     | '/links'
     | '/notices'
@@ -683,6 +695,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/domains'
     | '/_authenticated/google-shorts'
+    | '/_authenticated/google-translate'
     | '/_authenticated/leaderboard'
     | '/_authenticated/links'
     | '/_authenticated/notices'
@@ -1030,6 +1043,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLeaderboardRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/google-translate': {
+      id: '/_authenticated/google-translate'
+      path: '/google-translate'
+      fullPath: '/google-translate'
+      preLoaderRoute: typeof AuthenticatedGoogleTranslateRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/google-shorts': {
       id: '/_authenticated/google-shorts'
       path: '/google-shorts'
@@ -1166,6 +1186,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDomainsRoute: typeof AuthenticatedDomainsRoute
   AuthenticatedGoogleShortsRoute: typeof AuthenticatedGoogleShortsRoute
+  AuthenticatedGoogleTranslateRoute: typeof AuthenticatedGoogleTranslateRoute
   AuthenticatedLeaderboardRoute: typeof AuthenticatedLeaderboardRoute
   AuthenticatedLinksRoute: typeof AuthenticatedLinksRoute
   AuthenticatedNoticesRoute: typeof AuthenticatedNoticesRoute
@@ -1184,6 +1205,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDomainsRoute: AuthenticatedDomainsRoute,
   AuthenticatedGoogleShortsRoute: AuthenticatedGoogleShortsRoute,
+  AuthenticatedGoogleTranslateRoute: AuthenticatedGoogleTranslateRoute,
   AuthenticatedLeaderboardRoute: AuthenticatedLeaderboardRoute,
   AuthenticatedLinksRoute: AuthenticatedLinksRoute,
   AuthenticatedNoticesRoute: AuthenticatedNoticesRoute,

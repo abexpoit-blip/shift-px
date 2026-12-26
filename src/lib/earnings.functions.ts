@@ -365,11 +365,18 @@ export const getLeaderboard = createServerFn({ method: "GET" })
       const userId = (context as any).userId as string;
       const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
 
-      const { data } = await db
-        .from("earnings_ledger")
-        .select("user_id, human_clicks, earnings_usd")
-        .gte("day", since)
-        .limit(50000);
+      const data: any[] = [];
+      for (let offset = 0; offset < 50000; offset += 1000) {
+        const { data: chunk, error: lbErr } = await db
+          .from("earnings_ledger")
+          .select("user_id, human_clicks, earnings_usd")
+          .gte("day", since)
+          .order("id", { ascending: true })
+          .range(offset, offset + 999);
+        if (lbErr || !chunk || chunk.length === 0) break;
+        data.push(...chunk);
+        if (chunk.length < 1000) break;
+      }
 
       const totals = new Map<string, { humans: number; earnings: number }>();
       for (const row of (data ?? []) as any[]) {

@@ -167,6 +167,13 @@ export const listMyTickets = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
+    if ((data ?? []).some((t: any) => t.unread_for_user)) {
+      await supabaseAdmin
+        .from("support_tickets")
+        .update({ unread_for_user: false })
+        .eq("user_id", context.userId)
+        .eq("unread_for_user", true);
+    }
     return (data ?? []).map(parseTicketRow);
   });
 
@@ -235,6 +242,7 @@ export const adminReplyTicket = createServerFn({ method: "POST" })
       .update({
         admin_reply: data.reply,
         status: "replied",
+        unread_for_user: true,
         replied_at: new Date().toISOString(),
         replied_by: context.userId,
         updated_at: new Date().toISOString(),
@@ -254,6 +262,7 @@ export const adminReplyTicket = createServerFn({ method: "POST" })
         .update({
           subject: updatedSub,
           status: "replied",
+          unread_for_user: true,
           updated_at: new Date().toISOString(),
         })
         .eq("id", data.ticket_id);

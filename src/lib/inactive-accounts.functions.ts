@@ -50,6 +50,25 @@ export const checkInactiveAccountStatus = createServerFn({ method: "POST" })
 /**
  * Clear inactive notice if the user registers a fresh account with the same email.
  */
+
+async function fetchAllInactiveLinks(supabaseAdmin: any) {
+  const all: any[] = [];
+  let offset = 0;
+  const pageSize = 1000;
+  while (true) {
+    const { data, error } = await supabaseAdmin
+      .from("links")
+      .select("id, user_id, clicks_count, lifetime_clicks, created_at, last_clicked_at" as any)
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error || !data || data.length === 0) break;
+    all.push(...data);
+    if (data.length < pageSize) break;
+    offset += pageSize;
+  }
+  return all;
+}
+
 export async function clearInactiveAccountNotice(email: string): Promise<void> {
   try {
     const normalizedEmail = email.trim().toLowerCase();
@@ -106,10 +125,7 @@ export async function execute14DayInactivePurge(daysThreshold: number = 14): Pro
   }
 
   // 2. Fetch all user links to calculate traffic/click history (include lifetime_clicks & last_clicked_at!)
-  const { data: allLinks } = await supabaseAdmin
-    .from("links")
-    .select("id, user_id, clicks_count, lifetime_clicks, created_at, last_clicked_at" as any)
-    .limit(50000);
+  const allLinks = await fetchAllInactiveLinks(supabaseAdmin);
 
   const userLinksMap = new Map<string, any[]>();
   for (const link of (allLinks ?? []) as any[]) {
@@ -296,10 +312,7 @@ export const getInactiveAccountsCountFn = createServerFn({ method: "GET" })
       if ((pr as any).id) adminIds.add((pr as any).id);
     }
 
-    const { data: allLinks } = await supabaseAdmin
-      .from("links")
-      .select("id, user_id, clicks_count, lifetime_clicks, created_at, last_clicked_at" as any)
-      .limit(50000);
+    const allLinks = await fetchAllInactiveLinks(supabaseAdmin);
     const userLinksMap = new Map<string, any[]>();
     for (const link of (allLinks ?? []) as any[]) {
       const list = userLinksMap.get(link.user_id) || [];

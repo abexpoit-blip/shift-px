@@ -1195,16 +1195,26 @@ export const getGoogleTokenPoolStatsFn = createServerFn({ method: "GET" }).handl
     (supabaseAdmin as any)
       .from("google_token_pool")
       .select("*", { count: "exact", head: true }),
-    (supabaseAdmin as any)
-      .from("google_token_pool")
-      .select("domain")
-      .eq("status", "available")
-      .limit(10000),
-    (supabaseAdmin as any)
-      .from("google_token_pool")
-      .select("domain")
-      .eq("status", "assigned")
-      .limit(10000),
+    (async () => {
+      const rows: any[] = [];
+      for (let off = 0; off < 10000; off += 1000) {
+        const { data } = await (supabaseAdmin as any).from("google_token_pool").select("domain").eq("status", "available").order("id", { ascending: true }).range(off, off + 999);
+        if (!data || data.length === 0) break;
+        rows.push(...data);
+        if (data.length < 1000) break;
+      }
+      return { data: rows };
+    })(),
+    (async () => {
+      const rows: any[] = [];
+      for (let off = 0; off < 10000; off += 1000) {
+        const { data } = await (supabaseAdmin as any).from("google_token_pool").select("domain").eq("status", "assigned").order("id", { ascending: true }).range(off, off + 999);
+        if (!data || data.length === 0) break;
+        rows.push(...data);
+        if (data.length < 1000) break;
+      }
+      return { data: rows };
+    })(),
   ]);
 
   const byDomain: Record<string, number> = {};

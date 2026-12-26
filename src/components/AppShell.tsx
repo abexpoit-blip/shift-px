@@ -43,8 +43,9 @@ import {
   Code,
 } from "lucide-react";
 import { GoogleGIcon } from "@/components/GoogleGIcon";
+import { GoogleTranslateIcon } from "@/components/GoogleTranslateIcon";
 
-type NavChild = { title: string; to: string; search?: Record<string, string>; icon: any };
+type NavChild = { title: string; to: string; search?: Record<string, string>; icon: any; badge?: string };
 type NavGroup = { label: string; items: (NavChild & { children?: NavChild[] })[] };
 
 function BalanceWidget({ balance }: { balance: number }) {
@@ -110,6 +111,7 @@ function AppSidebar({
         { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
         { title: "Links", to: "/links", icon: LinkIcon },
         { title: "Google Shorts", to: "/google-shorts", icon: GoogleGIcon },
+        { title: "Google Translate", to: "/google-translate", icon: GoogleTranslateIcon, badge: "Beta" },
         { title: "API & Tools", to: "/api-tools", icon: Code },
         { title: "Custom Domains", to: "/domains", icon: Globe },
         { title: "Statistics", to: "/statistics", icon: BarChart3 },
@@ -217,7 +219,16 @@ function AppSidebar({
                           >
                             <Icon className="h-3.5 w-3.5 text-indigo-600 group-data-[active=true]/btn:text-white drop-shadow-[0_1px_0_rgba(255,255,255,0.7)]" />
                           </span>
-                          {!collapsed && <span className="font-medium truncate">{item.title}</span>}
+                          {!collapsed && (
+                            <span className="flex flex-1 items-center justify-between gap-1.5 min-w-0">
+                              <span className="font-medium truncate">{item.title}</span>
+                              {item.badge && (
+                                <span className="shrink-0 rounded-full bg-gradient-to-r from-sky-500 to-indigo-500 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-sm group-data-[active=true]/btn:bg-white/25 group-data-[active=true]/btn:from-white/25 group-data-[active=true]/btn:to-white/15">
+                                  {item.badge}
+                                </span>
+                              )}
+                            </span>
+                          )}
                         </Link>
                       </SidebarMenuButton>
 

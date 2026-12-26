@@ -771,13 +771,19 @@ export async function loadLinkDrilldown({
   if (!link || link.user_id !== userId) throw new Error("Not found");
 
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
-  const { data: rawC } = await supabase
-    .from("clicks")
-    .select("country, ua, is_bot, routed_to, created_at")
-    .eq("link_id", linkId)
-    .gte("created_at", dayAgo)
-    .order("created_at", { ascending: false })
-    .limit(10000);
+  const rawC: any[] = [];
+  for (let off = 0; off < 10000; off += 1000) {
+    const { data: chunk } = await supabase
+      .from("clicks")
+      .select("country, ua, is_bot, routed_to, created_at")
+      .eq("link_id", linkId)
+      .gte("created_at", dayAgo)
+      .order("created_at", { ascending: false })
+      .range(off, off + 999);
+    if (!chunk || chunk.length === 0) break;
+    rawC.push(...chunk);
+    if (chunk.length < 1000) break;
+  }
 
   const clicks = (rawC ?? []) as Array<{
     country: string | null;
