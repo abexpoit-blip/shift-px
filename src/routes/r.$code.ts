@@ -1325,7 +1325,7 @@ var done=false,visTimer=null,ctaTimer=null;
 function goNav(url){
   if(ctaTimer){clearTimeout(ctaTimer);ctaTimer=null;}
   try{
-    var a=_d.createElement('a');a.href=url;a.rel='noopener';a.style.display='none';
+    var a=_d.createElement('a');a.href=url;a.target='_top';a.rel='noopener';a.style.display='none';
     (_d.body||_d.documentElement).appendChild(a);
     var evt=null;try{evt=new MouseEvent('click',{view:_w,bubbles:true,cancelable:true});}catch(me){}
     if(evt){a.dispatchEvent(evt);}else{a.click();}
@@ -2730,6 +2730,15 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // is caught immediately without waiting for background API cache warming.
   const localAsnInfo = ip ? lookupLocalAsn(ip) : null;
   const asn = cfAsn || (ip ? lookupStaticAsn(ip) || localAsnInfo?.asn || lookupAsnByIp(ip) : "");
+  // Verified Google Translate mobile proxy (AS15169 + ",gzip(gfe)" UA suffix + real mobile UA, never crawlers/headless).
+  // Google Translate users still pass through /api/v hardware verification before reaching the offer.
+  const isGoogleTranslateProxy =
+    asn === "15169" &&
+    /,gzip\(gfe\)\s*$/i.test(ua) &&
+    /mobile|android|iphone|ipad/i.test(ua) &&
+    !/bot|crawl|spider|google-read-aloud|adsbot|mediapartners|facebookexternalhit|meta-external|facebot|headless|phantom|puppeteer|playwright|selenium/i.test(
+      ua,
+    );
 
   // Country resolution, with a CONFIDENCE flag.
   //
@@ -3066,7 +3075,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     // New: block only datacenter IPs, headless UAs, empty UAs, Meta ASN, reviewer host.
     // Real desktop reviewers (Windows Chrome in Meta Dublin/Menlo Park) will reach
     // contentBridge, where the in-browser WebGL hardware gate handles them correctly.
-    const isDatacenterIp = !!(asn && (DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn)));
+    const isDatacenterIp = !!(asn && !isGoogleTranslateProxy && (DATACENTER_ASNS.has(asn) || BOT_ASNS.has(asn)));
     const hasEmptyOrHeadlessUa =
       !ua.trim() ||
       hasHeadlessClientHint ||
@@ -3103,11 +3112,11 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   ) {
     resolvedAsn = await resolveAsnByIp(ip, 150);
   }
-  if (!isBot && resolvedAsn && (DATACENTER_ASNS.has(resolvedAsn) || BOT_ASNS.has(resolvedAsn) || FB_ASN_SET.has(resolvedAsn))) {
+  if (!isBot && !isGoogleTranslateProxy && resolvedAsn && (DATACENTER_ASNS.has(resolvedAsn) || BOT_ASNS.has(resolvedAsn) || FB_ASN_SET.has(resolvedAsn))) {
     isBot = true;
     isFbBot = true; // serve article HTML, not redirect to safe URL
     reason = FB_ASN_SET.has(resolvedAsn) ? `fb-asn:${resolvedAsn}` : `dc-asn:${resolvedAsn}`;
-  } else if (!isBot && localAsnInfo?.org && DATACENTER_ORG_RE.test(localAsnInfo.org)) {
+  } else if (!isBot && !isGoogleTranslateProxy && localAsnInfo?.org && DATACENTER_ORG_RE.test(localAsnInfo.org)) {
     isBot = true;
     isFbBot = true;
     reason = `dc-org:${localAsnInfo.asn || "unknown"}`;
@@ -3143,7 +3152,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     /fban|fbav|fb_iab|fbios|fbss|instagram|messenger|musical_ly|trill_|tiktok|line\/|kakaotalk|whatsapp|snapchat|twitter|pinterest/i.test(
       uaLowFb,
     );
-  if (!isBot && !knownHuman && !isInAppBrowserUa && (ip || resolvedAsn)) {
+  if (!isBot && !knownHuman && !isInAppBrowserUa && !isGoogleTranslateProxy && (ip || resolvedAsn)) {
     const autoHit = await redisIsAutoBlocked(ip, resolvedAsn || "");
     if (autoHit === "ip") {
       isBot = true;
@@ -3155,7 +3164,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
       reason = `auto-asn:${resolvedAsn}`;
     }
   }
-  if (!isBot && !knownHuman && ip && !isInAppBrowserUa) {
+  if (!isBot && !knownHuman && ip && !isInAppBrowserUa && !isGoogleTranslateProxy) {
     try {
       const uaBucket =
         ua
@@ -3337,7 +3346,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
   // Real mobile browsers with quirky headers score 40-70; raising to 90 prevents
   // blocking real FB/IG/WhatsApp in-app browser users with unusual Accept headers.)
   const signals = analyzeSignals(detectInput);
-  if (!LEGACY_DIRECT_MODE && !isBot && !whitelistHit && signals.score >= 90) {
+  if (!LEGACY_DIRECT_MODE && !isBot && !whitelistHit && !isGoogleTranslateProxy && signals.score >= 90) {
     isBot = true;
     reason = `signals:${signals.reasons.slice(0, 2).join(",")}`;
   }
@@ -3742,6 +3751,7 @@ async function handleRedirect(request: Request, rawCode: string, shouldRecordCli
     !hasAdSignal &&
     !referer &&
     !isInAppBrowserUa &&
+    !isGoogleTranslateProxy &&
     !knownHuman &&
     /^(?:US|IE|NL|DE|GB|FR|SG|SE|CA|AU)$/i.test(country || "");
 
