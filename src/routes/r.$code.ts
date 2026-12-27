@@ -1290,7 +1290,7 @@ async function contentBridge(
       ip,
       asn,
     },
-    requireInteraction ? 300_000 : 120_000,
+    requireInteraction || !ip ? 300_000 : 120_000,
   );
 
   if (storedInRedis) {

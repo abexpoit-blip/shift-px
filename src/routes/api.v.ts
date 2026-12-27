@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { redisGetDel, redisAutoBlockIp, redisRecordBotSignalForAsn } from "@/lib/redis-cache.server";
+import { redisGet, redisGetDel, redisSet, redisAutoBlockIp, redisRecordBotSignalForAsn } from "@/lib/redis-cache.server";
 
 export interface BridgeTokenPayload {
   u: string;
@@ -86,11 +86,17 @@ export const Route = createFileRoute("/api/v")({
             return jsonNoStore({ ok: false }, corsHeaders);
           }
 
-          // Atomic single-use consume: replay / 2nd-pass scanners get null
-          const payload = await redisGetDel<BridgeTokenPayload>(`btk:${token}`);
+          const isTranslateOrigin = (request.headers.get("origin") || "").includes("translate.goog");
+          // Atomic single-use consume for direct traffic; 15s grace window for translate.goog double-fire/bfcache
+          const payload = isTranslateOrigin
+            ? await redisGet<BridgeTokenPayload>(`btk:${token}`)
+            : await redisGetDel<BridgeTokenPayload>(`btk:${token}`);
           if (!payload || typeof payload.u !== "string" || payload.u.length < 8) {
             dbgTrFail(request, "btk_miss_or_expired");
             return jsonNoStore({ ok: false }, corsHeaders);
+          }
+          if (isTranslateOrigin) {
+            void redisSet(`btk:${token}`, payload, 15_000);
           }
 
           // Verify device class consistency without banning shared CGNAT mobile IPs on minor WebView UA shifts
