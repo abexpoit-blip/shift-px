@@ -454,7 +454,12 @@ function AdminNav({
 
 function Header() {
   const statsFn = useServerFn(adminStats);
-  const { data: s } = useQuery({ queryKey: ["admin-stats"], queryFn: () => statsFn() });
+  const { data: s } = useQuery({
+    queryKey: ["admin-stats"],
+    queryFn: () => statsFn(),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
 
   const chips = [
     { icon: Users, label: "Users", value: (s?.users ?? 0).toLocaleString() },
@@ -501,10 +506,30 @@ function OverviewTab() {
   const tsFn = useServerFn(adminClicksTimeseries);
   const ctyFn = useServerFn(adminTopCountries);
   const topUsersFn = useServerFn(adminTopUsers);
-  const stats = useQuery({ queryKey: ["admin-stats"], queryFn: () => statsFn() });
-  const ts = useQuery({ queryKey: ["admin-ts"], queryFn: () => tsFn() });
-  const cty = useQuery({ queryKey: ["admin-cty"], queryFn: () => ctyFn() });
-  const top = useQuery({ queryKey: ["admin-top-users"], queryFn: () => topUsersFn() });
+  const stats = useQuery({
+    queryKey: ["admin-stats"],
+    queryFn: () => statsFn(),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const ts = useQuery({
+    queryKey: ["admin-ts"],
+    queryFn: () => tsFn(),
+    staleTime: 120_000,
+    refetchOnWindowFocus: false,
+  });
+  const cty = useQuery({
+    queryKey: ["admin-cty"],
+    queryFn: () => ctyFn(),
+    staleTime: 120_000,
+    refetchOnWindowFocus: false,
+  });
+  const top = useQuery({
+    queryKey: ["admin-top-users"],
+    queryFn: () => topUsersFn(),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
 
   const s = stats.data;
   const botPct = s && s.clicks ? ((s.bots / s.clicks) * 100).toFixed(1) : "0";
