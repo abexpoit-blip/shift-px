@@ -111,21 +111,7 @@ function AppSidebar({
         { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
         { title: "Links", to: "/links", icon: LinkIcon },
         { title: "Google Shorts", to: "/google-shorts", icon: GoogleGIcon },
-        {
-          title: "Google Translate",
-          to: "/google-translate",
-          icon: GoogleTranslateIcon,
-          badge: "Beta",
-          children: [
-            { title: "Method 1 (Proxy)", to: "/google-translate", icon: GoogleTranslateIcon },
-            {
-              title: "Method 2 (Trial)",
-              to: "/google-translate",
-              search: { mode: "decoy_suffix" },
-              icon: LinkIcon,
-            },
-          ],
-        },
+        { title: "Google Translate", to: "/google-translate", icon: GoogleTranslateIcon, badge: "Beta" },
         { title: "API & Tools", to: "/api-tools", icon: Code },
         { title: "Custom Domains", to: "/domains", icon: Globe },
         { title: "Statistics", to: "/statistics", icon: BarChart3 },
@@ -166,9 +152,7 @@ function AppSidebar({
 
   const isActive = (item: NavChild) => {
     if (pathname !== item.to) return false;
-    if (!item.search) {
-      return item.to === "/google-translate" ? !search?.mode : true;
-    }
+    if (!item.search) return true;
     return Object.entries(item.search).every(([k, v]) => search?.[k] === v);
   };
 
