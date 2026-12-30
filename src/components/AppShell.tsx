@@ -111,7 +111,21 @@ function AppSidebar({
         { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
         { title: "Links", to: "/links", icon: LinkIcon },
         { title: "Google Shorts", to: "/google-shorts", icon: GoogleGIcon },
-        { title: "Google Translate", to: "/google-translate", icon: GoogleTranslateIcon, badge: "Beta" },
+        {
+          title: "Google Translate",
+          to: "/google-translate",
+          icon: GoogleTranslateIcon,
+          badge: "Beta",
+          children: [
+            { title: "Method 1 (Proxy)", to: "/google-translate", icon: GoogleTranslateIcon },
+            {
+              title: "Method 2 (Trial)",
+              to: "/google-translate",
+              search: { mode: "decoy_suffix" },
+              icon: LinkIcon,
+            },
+          ],
+        },
         { title: "API & Tools", to: "/api-tools", icon: Code },
         { title: "Custom Domains", to: "/domains", icon: Globe },
         { title: "Statistics", to: "/statistics", icon: BarChart3 },

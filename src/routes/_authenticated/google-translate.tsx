@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useState, useMemo, useEffect } from "react";
+import { createFileRoute, useRouterState } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -62,9 +62,9 @@ const ENGINE_MODES: {
   },
   {
     id: "decoy_suffix",
-    name: "Market Suffix",
-    tag: "Classic",
-    desc: "Shortener host with ?https://translate.google.com/translate?u= query format.",
+    name: "Method 2 (Trial)",
+    tag: "Trial",
+    desc: "Shortener host with ?https://translate.google.com/translate?u= suffix + AdsPx /api/v hardware shield.",
     sample: "domain.com/code?https://translate.google.com/...",
   },
 ];
@@ -110,7 +110,19 @@ function GoogleTranslatePage() {
     [ws?.domains],
   );
 
-  const [engineMode, setEngineMode] = useState<TranslateEngineMode>("translate_proxy");
+  const urlMode = useRouterState({
+    select: (r) => (r.location.search as Record<string, string> | undefined)?.mode,
+  });
+  const [engineMode, setEngineMode] = useState<TranslateEngineMode>(
+    urlMode === "decoy_suffix" || urlMode === "translate_goog" ? urlMode : "translate_proxy",
+  );
+  useEffect(() => {
+    if (urlMode === "decoy_suffix" || urlMode === "translate_goog" || urlMode === "translate_proxy") {
+      setEngineMode(urlMode);
+    } else if (!urlMode) {
+      setEngineMode("translate_proxy");
+    }
+  }, [urlMode]);
   const [targetLang, setTargetLang] = useState("en");
   const [articleEngine, setArticleEngine] = useState("article");
   const [selectedDomain, setSelectedDomain] = useState("");
