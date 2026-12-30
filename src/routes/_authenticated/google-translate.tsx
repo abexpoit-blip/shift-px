@@ -257,7 +257,11 @@ function GoogleTranslatePage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                  Translate Proxy Engine Active
+                  {engineMode === "decoy_suffix"
+                    ? "Method 2 (Trial) Active"
+                    : engineMode === "translate_goog"
+                      ? "Direct .translate.goog Active"
+                      : "Translate Proxy Engine Active"}
                 </span>
               </div>
               <p className="mt-1.5 max-w-2xl text-sm text-slate-300">

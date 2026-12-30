@@ -166,7 +166,9 @@ function AppSidebar({
 
   const isActive = (item: NavChild) => {
     if (pathname !== item.to) return false;
-    if (!item.search) return true;
+    if (!item.search) {
+      return item.to === "/google-translate" ? !search?.mode : true;
+    }
     return Object.entries(item.search).every(([k, v]) => search?.[k] === v);
   };
 
