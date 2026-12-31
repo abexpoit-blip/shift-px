@@ -26,11 +26,14 @@ import {
   getDashboardData,
   refreshDashboardData,
   createLink,
+  createBulkLinks,
   updateLink,
   deleteLink,
   toggleLink,
 } from "@/lib/links.functions";
-import { generateGoogleShort, getGoogleTokenPoolStatsFn } from "@/lib/google-link.functions";
+import { generateGoogleShort, generateBulkGoogleShorts, getGoogleTokenPoolStatsFn } from "@/lib/google-link.functions";
+import { BulkCountSelector } from "@/components/BulkCountSelector";
+import { downloadLinksTxt } from "@/lib/bulk-download";
 import { listCustomDomains } from "@/lib/custom-domains.functions";
 import { getPrimaryShortenerDomain, listShortenerDomains } from "@/lib/shortener-domains.functions";
 import { DEFAULT_SHORT_HOST, isFlaggedShortDomain } from "@/lib/short-domains";
@@ -159,9 +162,12 @@ function LinksPage() {
   const dash = useServerFn(getDashboardData);
   const refreshDash = useServerFn(refreshDashboardData);
   const create = useServerFn(createLink);
+  const createBulk = useServerFn(createBulkLinks);
+  const update = useServerFn(updateLink);
   const remove = useServerFn(deleteLink);
   const toggle = useServerFn(toggleLink);
   const generateShort = useServerFn(generateGoogleShort);
+  const generateBulkShort = useServerFn(generateBulkGoogleShorts);
 
   const dashQ = useQuery({
     queryKey: ["dashboard"],
@@ -242,6 +248,8 @@ function LinksPage() {
   const [createDomain, setCreateDomain] = useState("");
   const [tokenDomain, setTokenDomain] = useState("blentrovus.com");
   const [tokenService, setTokenService] = useState<"share_google" | "search_app">("share_google");
+  const [bulkCount, setBulkCount] = useState(1);
+  const [tokenBulkCount, setTokenBulkCount] = useState(1);
 
   // Sync createDomain to the primary domain once it loads (only on first load)
   useEffect(() => {
@@ -251,9 +259,22 @@ function LinksPage() {
   }, [primaryDomain]);
 
   const createMut = useMutation({
-    mutationFn: (vars: { title?: string; adsterra_url: string; custom_domain?: string }) => create({ data: vars }),
-    onSuccess: () => {
-      toast.success("Link created successfully!");
+    mutationFn: async (vars: { title?: string; adsterra_url: string; custom_domain?: string; count: number }) => {
+      if (vars.count > 1) {
+        return createBulk({ data: vars });
+      }
+      const single = await create({ data: { title: vars.title, adsterra_url: vars.adsterra_url, custom_domain: vars.custom_domain } });
+      return { links: [single] };
+    },
+    onSuccess: (res: any, vars) => {
+      const created = res?.links ?? [];
+      if (vars.count > 1 && created.length > 0) {
+        const urls = created.map((l: any) => `https://${(l.custom_domain || primaryDomain).trim()}/${l.short_code}`);
+        downloadLinksTxt(urls, "adspx-links");
+        toast.success(`Created ${created.length} links & downloaded .txt!`);
+      } else {
+        toast.success("Link created successfully!");
+      }
       setAdsterra("");
       setTitle("");
       setShowCreate(false);
@@ -282,13 +303,26 @@ function LinksPage() {
       title: title.trim() || undefined,
       adsterra_url: adsterra.trim(),
       custom_domain: createDomain && createDomain !== primaryDomain ? createDomain : undefined,
+      count: bulkCount,
     });
   };
 
   // Token link mutation — uses pool token for selected domain
   const tokenMut = useMutation({
-    mutationFn: (vars: { adsterra_url: string; title?: string; domain?: string; googleService?: "share_google" | "search_app" }) =>
-      generateShort({
+    mutationFn: async (vars: { adsterra_url: string; title?: string; domain?: string; googleService?: "share_google" | "search_app"; count: number }) => {
+      if (vars.count > 1) {
+        return generateBulkShort({
+          data: {
+            offerUrl: vars.adsterra_url,
+            notes: vars.title,
+            domain: vars.domain || tokenDomain,
+            mode: "token",
+            googleService: vars.googleService || tokenService,
+            count: vars.count,
+          },
+        });
+      }
+      const res = await generateShort({
         data: {
           offerUrl: vars.adsterra_url,
           adsterra_url: vars.adsterra_url,
@@ -298,9 +332,17 @@ function LinksPage() {
           mode: "token",
           googleService: vars.googleService || tokenService,
         },
-      }),
-    onSuccess: () => {
-      toast.success("🎯 Token link created successfully!");
+      });
+      return { items: [res], urls: [res.googleUrl] };
+    },
+    onSuccess: (res: any, vars) => {
+      const urls: string[] = res?.urls ?? [];
+      if (vars.count > 1 && urls.length > 0) {
+        downloadLinksTxt(urls, "adspx-share-google");
+        toast.success(`🎯 Minted ${urls.length} token links & downloaded .txt!`);
+      } else {
+        toast.success("🎯 Token link created successfully!");
+      }
       setTokenAdsterra("");
       setTokenTitle("");
       setShowCreate(false);
@@ -317,6 +359,7 @@ function LinksPage() {
       title: tokenTitle.trim() || undefined,
       domain: tokenDomain,
       googleService: tokenService,
+      count: tokenBulkCount,
     });
   };
 
@@ -512,13 +555,14 @@ function LinksPage() {
                     />
                   </div>
 
+                  <BulkCountSelector value={bulkCount} onChange={setBulkCount} compact />
                   <button
                     type="submit"
                     disabled={createMut.isPending || !adsterra.trim()}
                     className="w-full py-2.5 rounded-xl bg-muted border border-border text-xs font-bold flex items-center justify-center gap-2 hover:bg-muted/80 transition-colors disabled:opacity-50"
                   >
                     {createMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                    Generate Default Link
+                    {bulkCount > 1 ? `Generate ${bulkCount} Links + .txt` : "Generate Default Link"}
                   </button>
                 </form>
               </div>
@@ -638,6 +682,7 @@ function LinksPage() {
                     />
                   </div>
 
+                  <BulkCountSelector value={tokenBulkCount} onChange={setTokenBulkCount} compact />
                   <button
                     type="submit"
                     disabled={

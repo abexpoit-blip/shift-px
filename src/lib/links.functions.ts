@@ -429,6 +429,114 @@ export const refreshDashboardData = createServerFn({ method: "POST" }).handler(a
   return { ...fresh, _cachedAt: new Date().toISOString(), _fresh: true } satisfies DashboardPayload;
 });
 
+async function insertSingleLinkForUser(
+  supabase: any,
+  userId: string,
+  data: { title?: string; adsterra_url: string; safe_url?: string; custom_domain?: string },
+): Promise<LinkRow> {
+  let code = randomCode();
+  for (let i = 0; i < 10; i++) {
+    if (isReservedShortCode(code)) {
+      code = randomCode();
+      continue;
+    }
+    const { data: exists } = await supabase
+      .from("links")
+      .select("id")
+      .eq("short_code", code)
+      .maybeSingle();
+    if (!exists) break;
+    code = randomCode();
+  }
+  if (isReservedShortCode(code))
+    throw new Error("Reserved short code generated. Please try again.");
+
+  // Empty safe URL → store NULL so the rotating safe-article pool is used.
+  // Never store the SaaS homepage as a safe page.
+  const rawAdsterra = data.adsterra_url.trim();
+  const cleanAdsterra = /^https?:\/\//i.test(rawAdsterra) ? rawAdsterra : "https://" + rawAdsterra;
+  const safeUrlToStore = data.safe_url
+    ? /^https?:\/\//i.test(data.safe_url.trim())
+      ? data.safe_url.trim()
+      : "https://" + data.safe_url.trim()
+    : null;
+
+  const minimal: Record<string, unknown> = {
+    user_id: userId,
+    short_code: code,
+    title: data.title ?? null,
+    destination_url: cleanAdsterra,
+    adsterra_url: cleanAdsterra,
+    adsterra_direct_link: cleanAdsterra,
+    custom_domain: data.custom_domain ? data.custom_domain.trim() : null,
+    status: "active",
+    is_active: true,
+  };
+
+  let created: LinkRow | null = null;
+  let lastError: { message: string } | null = null;
+
+  for (const payload of [
+    minimal,
+    (() => {
+      const p = { ...minimal };
+      delete p.status;
+      return p;
+    })(),
+    (() => {
+      const p = { ...minimal };
+      delete p.destination_url;
+      delete p.status;
+      return p;
+    })(),
+    {
+      user_id: userId,
+      short_code: code,
+      title: data.title ?? null,
+      adsterra_url: cleanAdsterra,
+      custom_domain: data.custom_domain ? data.custom_domain.trim() : null,
+    },
+  ]) {
+    const { data: linkData, error } = await supabase
+      .from("links")
+      .insert(payload as never)
+      .select()
+      .single();
+    if (!error) {
+      created = linkData as LinkRow;
+      break;
+    }
+    lastError = error;
+    const msg = String(error.message ?? "");
+    if (!/schema cache|column .* does not exist|Could not find/i.test(msg)) break;
+  }
+
+  if (!created) throw new Error(lastError?.message ?? "Failed to create link");
+
+  const optional: Array<Record<string, unknown>> = [
+    { status: "active" },
+    { is_active: true },
+    { adsterra_url: cleanAdsterra },
+    { destination_url: cleanAdsterra },
+    { safe_url: safeUrlToStore },
+    { custom_domain: data.custom_domain ? data.custom_domain.trim() : null },
+    { blocked_countries: [] },
+  ];
+  for (const patch of optional) {
+    try {
+      const { data: updated } = await supabase
+        .from("links")
+        .update(patch)
+        .eq("id", (created as any).id)
+        .select()
+        .maybeSingle();
+      if (updated) created = updated as LinkRow;
+    } catch {}
+  }
+
+  return normalizeLink(created);
+}
+
 export const createLink = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z
@@ -458,108 +566,58 @@ export const createLink = createServerFn({ method: "POST" })
       }
     }
 
-    let code = randomCode();
-    for (let i = 0; i < 10; i++) {
-      if (isReservedShortCode(code)) {
-        code = randomCode();
-        continue;
+    return insertSingleLinkForUser(context.supabase, context.userId, data);
+  });
+
+export const createBulkLinks = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        title: z.string().max(200).optional(),
+        adsterra_url: z.string().url(),
+        safe_url: z.string().url().optional(),
+        custom_domain: z.string().optional(),
+        count: z.number().int().min(1).max(10).default(5),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const context = await getRequestAuth();
+    await assertNotBanned(context.supabase, context.userId);
+    const { assertBulkLinkAccess } = await import("@/lib/bulk-links.server");
+    await assertBulkLinkAccess(context.userId, data.count);
+
+    const profile = await getProfileQuota(context.supabase, context.userId);
+    if (profile.isPremium) {
+      if (profile.dailyLimit !== null && profile.dailyLimit !== undefined) {
+        const remaining = Math.max(0, profile.dailyLimit - (profile.dailyUsed ?? 0));
+        if (remaining < data.count) {
+          throw new Error(
+            `Not enough daily quota for ${data.count} links (${remaining} remaining out of ${profile.dailyLimit}/day).`,
+          );
+        }
       }
-      const { data: exists } = await context.supabase
-        .from("links")
-        .select("id")
-        .eq("short_code", code)
-        .maybeSingle();
-      if (!exists) break;
-      code = randomCode();
-    }
-    if (isReservedShortCode(code))
-      throw new Error("Reserved short code generated. Please try again.");
-
-    // Empty safe URL → store NULL so the rotating safe-article pool is used.
-    // Never store the SaaS homepage as a safe page.
-    const rawAdsterra = data.adsterra_url.trim();
-    const cleanAdsterra = /^https?:\/\//i.test(rawAdsterra) ? rawAdsterra : "https://" + rawAdsterra;
-    const safeUrlToStore = data.safe_url ? (/^https?:\/\//i.test(data.safe_url.trim()) ? data.safe_url.trim() : "https://" + data.safe_url.trim()) : null;
-
-    // Complete insert payload containing all potential column names
-    const minimal: Record<string, unknown> = {
-      user_id: context.userId,
-      short_code: code,
-      title: data.title ?? null,
-      destination_url: cleanAdsterra,
-      adsterra_url: cleanAdsterra,
-      adsterra_direct_link: cleanAdsterra,
-      custom_domain: data.custom_domain ? data.custom_domain.trim() : null,
-      status: "active",
-      is_active: true,
-    };
-
-    let created: LinkRow | null = null;
-    let lastError: { message: string } | null = null;
-
-    for (const payload of [
-      minimal,
-      // Variant without status if status column missing
-      (() => {
-        const p = { ...minimal };
-        delete p.status;
-        return p;
-      })(),
-      // Variant without destination_url if destination_url missing
-      (() => {
-        const p = { ...minimal };
-        delete p.destination_url;
-        delete p.status;
-        return p;
-      })(),
-      // Variant with only adsterra_url
-      {
-        user_id: context.userId,
-        short_code: code,
-        title: data.title ?? null,
-        adsterra_url: cleanAdsterra,
-        custom_domain: data.custom_domain ? data.custom_domain.trim() : null,
-      },
-    ]) {
-      const { data: linkData, error } = await context.supabase
-        .from("links")
-        .insert(payload as never)
-        .select()
-        .single();
-      if (!error) {
-        created = linkData as LinkRow;
-        break;
+    } else if (profile.limit !== null && profile.limit !== undefined) {
+      const remaining = Math.max(0, profile.limit - (profile.used ?? 0));
+      if (remaining < data.count) {
+        throw new Error(`Not enough link quota (${remaining} remaining).`);
       }
-      lastError = error;
-      const msg = String(error.message ?? "");
-      if (!/schema cache|column .* does not exist|Could not find/i.test(msg)) break;
     }
 
-    if (!created) throw new Error(lastError?.message ?? "Failed to create link");
-
-    // Best-effort optional columns (ignored when the column is absent).
-    const optional: Array<Record<string, unknown>> = [
-      { status: "active" },
-      { is_active: true },
-      { adsterra_url: cleanAdsterra },
-      { destination_url: cleanAdsterra },
-      { safe_url: safeUrlToStore },
-      { custom_domain: data.custom_domain ? data.custom_domain.trim() : null },
-      { blocked_countries: [] },
-    ];
-    for (const patch of optional) {
-      try {
-        const { data: updated } = await (context.supabase as any)
-          .from("links")
-          .update(patch)
-          .eq("id", (created as any).id)
-          .select()
-          .maybeSingle();
-        if (updated) created = updated as LinkRow;
-      } catch {}
+    const links: LinkRow[] = [];
+    for (let i = 0; i < data.count; i++) {
+      const rowTitle = data.title?.trim()
+        ? data.count > 1
+          ? `${data.title.trim()} #${i + 1}`
+          : data.title.trim()
+        : undefined;
+      const created = await insertSingleLinkForUser(context.supabase, context.userId, {
+        ...data,
+        title: rowTitle,
+      });
+      links.push(created);
     }
-
-    return normalizeLink(created);
+    return { links };
   });
 
 export const updateLink = createServerFn({ method: "POST" })

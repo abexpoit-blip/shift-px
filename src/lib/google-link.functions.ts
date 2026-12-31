@@ -659,6 +659,83 @@ export const generateGoogleShort = createServerFn({ method: "POST" })
     return await createGoogleShortForUser(context.userId, data);
   });
 
+export const generateBulkGoogleShorts = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const raw = (d || {}) as any;
+    return z
+      .object({
+        offerUrl: z.string().min(3),
+        domain: z.string().optional(),
+        notes: z.string().max(100).optional(),
+        mode: z.enum(["token", "fast"]).optional(),
+        googleService: z.enum(["share_google", "search_app"]).optional(),
+        count: z.number().int().min(1).max(10).default(5),
+      })
+      .parse({
+        offerUrl: raw.offerUrl || raw.destinationUrl || raw.adsterra_url || raw.url || "",
+        domain: raw.domain,
+        notes: raw.notes || raw.title,
+        mode: raw.mode,
+        googleService: raw.googleService || "share_google",
+        count: Number(raw.count ?? 5),
+      });
+  })
+  .handler(async ({ data }) => {
+    const context = await getRequestAuth();
+    const { assertBulkLinkAccess } = await import("@/lib/bulk-links.server");
+    await assertBulkLinkAccess(context.userId, data.count);
+
+    const isTokenMintRequest =
+      data.mode === "token" || data.googleService === "share_google";
+    if (isTokenMintRequest) {
+      const tokenQuota = await checkGoogleTokenQuota(context.userId);
+      if (!tokenQuota.isUnlimited) {
+        const remaining = tokenQuota.tokensRemaining ?? 0;
+        if (remaining < data.count) {
+          throw new Error(
+            `Not enough daily share.google token quota for ${data.count} links (${remaining} remaining today).`,
+          );
+        }
+      }
+      const selectedDomain = (data.domain || "dovtv.com")
+        .trim()
+        .replace(/^https?:\/\//, "")
+        .replace(/\/$/, "");
+      const { count: stock } = await (supabaseAdmin as any)
+        .from("google_token_pool")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "available")
+        .eq("domain", selectedDomain);
+      if ((stock ?? 0) < data.count) {
+        throw new Error(
+          `Not enough tokens in "${selectedDomain}" pool (${stock ?? 0} available, need ${data.count}).`,
+        );
+      }
+    }
+
+    const items = [];
+    for (let i = 0; i < data.count; i++) {
+      const itemNotes = data.notes?.trim()
+        ? data.count > 1
+          ? `${data.notes.trim()} #${i + 1}`
+          : data.notes.trim()
+        : undefined;
+      const res = await createGoogleShortForUser(context.userId, {
+        offerUrl: data.offerUrl,
+        domain: data.domain,
+        notes: itemNotes,
+        mode: data.mode,
+        googleService: data.googleService,
+      });
+      items.push(res);
+    }
+
+    return {
+      items,
+      urls: items.map((x) => x.googleUrl).filter(Boolean),
+    };
+  });
+
 export const adminGenerateAutoGoogleShort = generateGoogleShort;
 
 export const verifyGoogleTokenLiveFn = createServerFn({ method: "POST" })

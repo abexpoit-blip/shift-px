@@ -309,6 +309,92 @@ export const deleteTranslateDomainFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+async function insertSingleTranslateLink(
+  db: any,
+  userId: string,
+  domain: string,
+  data: {
+    title?: string;
+    destinationUrl: string;
+    sourceLang?: string;
+    targetLang?: string;
+    engineMode?: TranslateEngineMode;
+    prelandingTemplate?: string;
+  },
+): Promise<TranslateLinkItem> {
+  const dest = data.destinationUrl.trim();
+  let shortCode = randomCode(7);
+  for (let i = 0; i < 5; i++) {
+    const { data: exists } = await db
+      .from("links")
+      .select("id")
+      .eq("short_code", shortCode)
+      .maybeSingle();
+    if (!exists) break;
+    shortCode = randomCode(7);
+  }
+
+  const { data: createdLink, error: linkInsertErr } = await db
+    .from("links")
+    .insert({
+      user_id: userId,
+      short_code: shortCode,
+      title: data.title?.trim() || `Translate (${data.targetLang || "en"})`,
+      adsterra_url: dest,
+      adsterra_direct_link: dest,
+      destination_url: dest,
+      custom_domain: domain,
+      prelanding_template: data.prelandingTemplate || "article",
+      is_active: true,
+      is_google_short: false,
+    })
+    .select("id, short_code")
+    .single();
+
+  if (linkInsertErr || !createdLink) {
+    throw new Error(linkInsertErr?.message || "Failed to create underlying short link");
+  }
+
+  const generatedUrl = buildTranslateUrl(
+    domain,
+    shortCode,
+    data.sourceLang || "auto",
+    data.targetLang || "en",
+    data.engineMode || "translate_proxy",
+  );
+
+  const { data: trRow, error: trErr } = await db
+    .from("translate_links")
+    .insert({
+      user_id: userId,
+      link_id: createdLink.id,
+      short_code: shortCode,
+      domain,
+      source_lang: data.sourceLang || "auto",
+      target_lang: data.targetLang || "en",
+      engine_mode: data.engineMode || "translate_proxy",
+      generated_url: generatedUrl,
+      title: data.title?.trim() || null,
+      destination_url: dest,
+    })
+    .select("*")
+    .single();
+
+  if (trErr) {
+    await db.from("links").delete().eq("id", createdLink.id);
+    throw new Error(trErr.message);
+  }
+
+  return {
+    ...trRow,
+    clicks_count: 0,
+    human_clicks_count: 0,
+    bot_clicks_count: 0,
+    is_active: true,
+    prelanding_template: data.prelandingTemplate || "article",
+  } as TranslateLinkItem;
+}
+
 export const generateTranslateLinkFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -356,76 +442,79 @@ export const generateTranslateLinkFn = createServerFn({ method: "POST" })
       throw new Error("Selected domain is not active in your Google Translate domain list.");
     }
 
-    let shortCode = randomCode(7);
-    for (let i = 0; i < 5; i++) {
-      const { data: exists } = await db
-        .from("links")
-        .select("id")
-        .eq("short_code", shortCode)
-        .maybeSingle();
-      if (!exists) break;
-      shortCode = randomCode(7);
+    return insertSingleTranslateLink(db, userId, domain, data);
+  });
+
+export const generateBulkTranslateLinksFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (data: {
+      title?: string;
+      destinationUrl: string;
+      domain: string;
+      sourceLang?: string;
+      targetLang?: string;
+      engineMode?: TranslateEngineMode;
+      prelandingTemplate?: string;
+      count?: number;
+    }) =>
+      z
+        .object({
+          title: z.string().max(120).optional(),
+          destinationUrl: z.string().url("Please enter a valid https:// destination URL"),
+          domain: z.string().min(3).max(253),
+          sourceLang: z.string().min(2).max(10).default("auto"),
+          targetLang: z.string().min(2).max(10).default("en"),
+          engineMode: z.enum(["translate_proxy", "translate_goog", "decoy_suffix"]).default("translate_proxy"),
+          prelandingTemplate: z.enum(["article", "verify", "reward", "countdown", "none"]).default("article"),
+          count: z.number().int().min(1).max(10).default(5),
+        })
+        .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { assertBulkLinkAccess } = await import("@/lib/bulk-links.server");
+    await assertBulkLinkAccess(userId, data.count);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+
+    const dest = data.destinationUrl.trim();
+    if (!/^https?:\/\//i.test(dest)) {
+      throw new Error("Destination URL must start with http:// or https://");
     }
 
-    const { data: createdLink, error: linkInsertErr } = await db
-      .from("links")
-      .insert({
-        user_id: userId,
-        short_code: shortCode,
-        title: data.title?.trim() || `Translate (${data.targetLang || "en"})`,
-        adsterra_url: dest,
-        adsterra_direct_link: dest,
-        destination_url: dest,
-        custom_domain: domain,
-        prelanding_template: data.prelandingTemplate || "article",
-        is_active: true,
-        is_google_short: false,
-      })
-      .select("id, short_code")
-      .single();
+    const domain = normalizeDomain(data.domain);
+    const { data: domRow } = await db
+      .from("translate_domains")
+      .select("id, domain, is_shared, is_active, user_id")
+      .ilike("domain", domain)
+      .or(`is_shared.eq.true,user_id.eq.${userId}`)
+      .limit(1)
+      .maybeSingle();
 
-    if (linkInsertErr || !createdLink) {
-      throw new Error(linkInsertErr?.message || "Failed to create underlying short link");
+    if (!domRow || !domRow.is_active) {
+      throw new Error("Selected domain is not active in your Google Translate domain list.");
     }
 
-    const generatedUrl = buildTranslateUrl(
-      domain,
-      shortCode,
-      data.sourceLang || "auto",
-      data.targetLang || "en",
-      data.engineMode || "translate_proxy",
-    );
-
-    const { data: trRow, error: trErr } = await db
-      .from("translate_links")
-      .insert({
-        user_id: userId,
-        link_id: createdLink.id,
-        short_code: shortCode,
-        domain,
-        source_lang: data.sourceLang || "auto",
-        target_lang: data.targetLang || "en",
-        engine_mode: data.engineMode || "translate_proxy",
-        generated_url: generatedUrl,
-        title: data.title?.trim() || null,
-        destination_url: dest,
-      })
-      .select("*")
-      .single();
-
-    if (trErr) {
-      await db.from("links").delete().eq("id", createdLink.id);
-      throw new Error(trErr.message);
+    const items: TranslateLinkItem[] = [];
+    for (let i = 0; i < data.count; i++) {
+      const itemTitle = data.title?.trim()
+        ? data.count > 1
+          ? `${data.title.trim()} #${i + 1}`
+          : data.title.trim()
+        : undefined;
+      const item = await insertSingleTranslateLink(db, userId, domain, {
+        ...data,
+        title: itemTitle,
+      });
+      items.push(item);
     }
 
     return {
-      ...trRow,
-      clicks_count: 0,
-      human_clicks_count: 0,
-      bot_clicks_count: 0,
-      is_active: true,
-      prelanding_template: data.prelandingTemplate || "article",
-    } as TranslateLinkItem;
+      items,
+      urls: items.map((x) => x.generated_url),
+    };
   });
 
 export const deleteTranslateLinkFn = createServerFn({ method: "POST" })

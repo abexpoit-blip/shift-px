@@ -10,9 +10,12 @@ import {
   toggleTranslateDomainFn,
   deleteTranslateDomainFn,
   generateTranslateLinkFn,
+  generateBulkTranslateLinksFn,
   deleteTranslateLinkFn,
   type TranslateEngineMode,
 } from "@/lib/translate.functions";
+import { BulkCountSelector } from "@/components/BulkCountSelector";
+import { downloadLinksTxt } from "@/lib/bulk-download";
 import { GoogleTranslateIcon } from "@/components/GoogleTranslateIcon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,6 +101,7 @@ function GoogleTranslatePage() {
   const toggleDomain = useServerFn(toggleTranslateDomainFn);
   const deleteDomain = useServerFn(deleteTranslateDomainFn);
   const generateLink = useServerFn(generateTranslateLinkFn);
+  const generateBulkLinks = useServerFn(generateBulkTranslateLinksFn);
   const deleteLink = useServerFn(deleteTranslateLinkFn);
 
   const { data: ws, isLoading, isRefetching, refetch } = useQuery({
@@ -148,9 +152,24 @@ function GoogleTranslatePage() {
     }
   };
 
+  const [bulkCount, setBulkCount] = useState(1);
   const generateMut = useMutation({
-    mutationFn: () =>
-      generateLink({
+    mutationFn: async () => {
+      if (bulkCount > 1) {
+        return generateBulkLinks({
+          data: {
+            title: title.trim() || undefined,
+            destinationUrl: destinationUrl.trim(),
+            domain: effectiveDomain,
+            sourceLang: "auto",
+            targetLang,
+            engineMode,
+            prelandingTemplate: articleEngine,
+            count: bulkCount,
+          },
+        });
+      }
+      const single = await generateLink({
         data: {
           title: title.trim() || undefined,
           destinationUrl: destinationUrl.trim(),
@@ -160,13 +179,21 @@ function GoogleTranslatePage() {
           engineMode,
           prelandingTemplate: articleEngine,
         },
-      }),
-    onSuccess: (created) => {
-      setLastCreatedUrl(created.generated_url);
+      });
+      return { items: [single], urls: [single.generated_url] };
+    },
+    onSuccess: (res: any) => {
+      const urls: string[] = res?.urls ?? [];
+      if (urls[0]) setLastCreatedUrl(urls[0]);
       setTitle("");
       setDestinationUrl("");
       queryClient.invalidateQueries({ queryKey: ["google-translate-workspace"] });
-      toast.success("Translate link generated!");
+      if (bulkCount > 1 && urls.length > 0) {
+        downloadLinksTxt(urls, "adspx-translate-links");
+        toast.success(`Generated ${urls.length} Translate links & downloaded .txt!`);
+      } else {
+        toast.success("Translate link generated!");
+      }
     },
     onError: (err: any) => toast.error(err?.message || "Failed to generate link"),
   });
@@ -452,6 +479,8 @@ function GoogleTranslatePage() {
               />
             </div>
           </div>
+
+          <BulkCountSelector value={bulkCount} onChange={setBulkCount} />
 
           <Button
             onClick={() => generateMut.mutate()}

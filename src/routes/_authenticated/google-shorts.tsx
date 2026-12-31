@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   generateGoogleShort,
+  generateBulkGoogleShorts,
   getGoogleShortsList,
   deleteGoogleShort,
   verifyGoogleTokenLiveFn,
@@ -12,6 +13,8 @@ import {
   clearTokenPoolFn,
   type GoogleShortItem,
 } from "@/lib/google-link.functions";
+import { BulkCountSelector } from "@/components/BulkCountSelector";
+import { downloadLinksTxt } from "@/lib/bulk-download";
 
 import { listShortenerDomains } from "@/lib/shortener-domains.functions";
 import { GoogleGIcon } from "@/components/GoogleGIcon";
@@ -46,6 +49,7 @@ function GoogleShortsPage() {
   const queryClient = useQueryClient();
   const getListFn = useServerFn(getGoogleShortsList);
   const generateFn = useServerFn(generateGoogleShort);
+  const generateBulkFn = useServerFn(generateBulkGoogleShorts);
   const deleteFn = useServerFn(deleteGoogleShort);
   const listDomainsFn = useServerFn(listShortenerDomains);
   const verifyTokenFn = useServerFn(verifyGoogleTokenLiveFn);
@@ -137,26 +141,54 @@ function GoogleShortsPage() {
     document.body.removeChild(el);
   };
 
+  const [directBulkCount, setDirectBulkCount] = useState(1);
+  const [tokenBulkCount, setTokenBulkCount] = useState(1);
   const generateMut = useMutation({
-    mutationFn: (data: {
+    mutationFn: async (data: {
       offerUrl: string;
       domain?: string;
       notes?: string;
       googleShareCode?: string;
       mode?: "token" | "fast";
       googleService?: "share_google" | "search_app";
-    }) => generateFn({ data }),
-    onSuccess: (res: any) => {
-      setResult({
-        googleUrl: res.googleUrl,
-        shareGoogleUrl: res.shareGoogleUrl,
-        destinationShortUrl: res.destinationShortUrl,
-      });
+      count?: number;
+    }) => {
+      const cnt = data.count ?? 1;
+      if (cnt > 1) {
+        return generateBulkFn({
+          data: {
+            offerUrl: data.offerUrl,
+            domain: data.domain,
+            notes: data.notes,
+            mode: data.mode,
+            googleService: data.googleService,
+            count: cnt,
+          },
+        });
+      }
+      const res = await generateFn({ data });
+      return { items: [res], urls: [res.googleUrl], single: res };
+    },
+    onSuccess: (res: any, vars) => {
+      const urls: string[] = res?.urls ?? [];
+      const first = res?.single ?? res?.items?.[0];
+      if (first) {
+        setResult({
+          googleUrl: first.googleUrl,
+          shareGoogleUrl: first.shareGoogleUrl,
+          destinationShortUrl: first.destinationShortUrl,
+        });
+      }
+      if ((vars.count ?? 1) > 1 && urls.length > 0) {
+        downloadLinksTxt(urls, vars.googleService === "search_app" ? "adspx-search-app" : "adspx-share-google");
+        toast.success(`Generated ${urls.length} Google Short links & downloaded .txt!`);
+      } else {
+        toast.success("Google Short Link generated successfully!");
+      }
       setDirectOfferUrl("");
       setDirectLabel("");
       setTokenOfferUrl("");
       setTokenLabel("");
-      toast.success("Google Short Link generated successfully!");
       queryClient.invalidateQueries({ queryKey: ["user-google-shorts-list"] });
       queryClient.invalidateQueries({ queryKey: ["google-token-pool-stats"] });
     },
@@ -303,6 +335,7 @@ function GoogleShortsPage() {
               />
             </div>
 
+            <BulkCountSelector value={directBulkCount} onChange={setDirectBulkCount} compact />
             <Button
               className="w-full h-11 text-xs font-bold gap-2 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-md shadow-emerald-500/20 border-0 mt-3"
               disabled={!directOfferUrl.trim() || generateMut.isPending}
@@ -313,6 +346,7 @@ function GoogleShortsPage() {
                   notes: directLabel.trim() || undefined,
                   mode: "fast",
                   googleService: "search_app",
+                  count: directBulkCount,
                 })
               }
             >
@@ -514,6 +548,7 @@ function GoogleShortsPage() {
               Token is minted for <span className="text-indigo-400 font-mono font-semibold">{tokenDomain}</span>. Powered by official <code className="text-indigo-400 font-mono">{tokenService === "search_app" ? "search.app" : "share.google"}</code> infrastructure.
             </p>
 
+            <BulkCountSelector value={tokenBulkCount} onChange={setTokenBulkCount} compact />
             <Button
               className="w-full h-11 text-xs font-bold gap-2 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white shadow-md shadow-indigo-500/20 border-0 mt-3"
               disabled={
@@ -529,6 +564,7 @@ function GoogleShortsPage() {
                   notes: tokenLabel.trim() || undefined,
                   mode: "token",
                   googleService: "share_google",
+                  count: tokenBulkCount,
                 })
               }
             >

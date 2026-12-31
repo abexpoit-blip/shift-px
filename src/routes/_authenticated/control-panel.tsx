@@ -106,6 +106,7 @@ import {
   adminListPayments,
   adminDecideUpgradeRequest,
   adminBanUser,
+  adminToggleBulkApproval,
   adminBulkBan,
   adminResetUserQuota,
   adminBulkSetPlan,
@@ -1613,6 +1614,7 @@ function UsersTab() {
   const usersFn = useServerFn(adminListUsers);
   const packagesFn = useServerFn(adminListPackages);
   const banFn = useServerFn(adminBanUser);
+  const bulkApproveFn = useServerFn(adminToggleBulkApproval);
   const planFn = useServerFn(adminSetUserPlan);
   const bulkBanFn = useServerFn(adminBulkBan);
   const bulkPlanFn = useServerFn(adminBulkSetPlan);
@@ -1719,6 +1721,14 @@ function UsersTab() {
     mutationFn: (v: { id: string; is_banned: boolean }) => banFn({ data: v }),
     onSuccess: () => {
       toast.success("Updated");
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const bulkApproveMut = useMutation({
+    mutationFn: (v: { id: string; approved: boolean }) => bulkApproveFn({ data: v }),
+    onSuccess: (r) => {
+      toast.success(r.bulk_links_approved ? "Bulk links approved (5-10)" : "Bulk links revoked");
       invalidate();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -2083,6 +2093,25 @@ function UsersTab() {
                       title="Sign in as this user"
                     >
                       <KeyRound className="w-3 h-3" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={u.bulk_links_approved ? "default" : "outline"}
+                      disabled={bulkApproveMut.isPending}
+                      onClick={() =>
+                        bulkApproveMut.mutate({
+                          id: u.id,
+                          approved: !u.bulk_links_approved,
+                        })
+                      }
+                      className={
+                        u.bulk_links_approved
+                          ? "bg-indigo-600 hover:bg-indigo-500 text-white text-[11px]"
+                          : "border-[var(--border)] text-[11px]"
+                      }
+                      title="Approve/revoke 5-10 bulk link creation"
+                    >
+                      {u.bulk_links_approved ? "Bulk ✓" : "Bulk"}
                     </Button>
                     <Button
                       size="sm"
@@ -3019,7 +3048,6 @@ function TrafficTab() {
         signup_blocklist_enabled: spBlock,
         // Per-IP signup cap retired — unlimited accounts per IP.
         signup_ip_max_per_day: 0,
-        fb_review_protection_enabled: fbReviewOn,
       };
 
       // Only include support_enabled if it exists in the database record

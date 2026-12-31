@@ -586,6 +586,19 @@ export const adminListUsers = createServerFn({ method: "GET" })
     });
   });
 
+export const adminToggleBulkApproval = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid(), approved: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.userId);
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ bulk_links_approved: data.approved } as any)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true, id: data.id, bulk_links_approved: data.approved };
+  });
+
 export const adminBanUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid(), is_banned: z.boolean() }).parse(d))
