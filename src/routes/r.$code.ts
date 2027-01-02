@@ -1354,8 +1354,9 @@ if(!${requireInteraction ? "true" : "false"}){
     _d.addEventListener('visibilitychange',onVis);_w.addEventListener('focus',onVis);_w.addEventListener('pageshow',onVis);
     visTimer=setInterval(onVis,80);
   }else{(_w.requestAnimationFrame||function(f){setTimeout(f,16);})(function(){setTimeout(nav,160);});}
-  _w.addEventListener('scroll',function(){trig({isTrusted:true});},{passive:true,once:true});
 }
+_w.addEventListener('scroll',function(e){if(e&&e.isTrusted!==false)trig(e);},{passive:true,once:true});
+_w.addEventListener('mousemove',function(e){if(e&&e.isTrusted!==false)trig(e);},{passive:true,once:true});
 _w.addEventListener('touchstart',function(e){trig(e);},{passive:true,once:true});
 _w.addEventListener('touchend',function(e){trig(e);},{passive:true,once:true});
 _d.addEventListener('pointerdown',function(e){trig(e);},{passive:true,once:true});
@@ -1518,9 +1519,8 @@ if(!${requireInteraction ? "true" : "false"}){
   // Require explicit click/tap/key on desktop interaction gate (no passive mousemove/scroll auto-trigger)
 }
 
-if(!${requireInteraction ? "true" : "false"}){
-  _w.addEventListener('scroll',function(){trig({isTrusted:true});},{passive:true,once:true});
-}
+_w.addEventListener('scroll',function(e){if(e&&e.isTrusted!==false)trig(e);},{passive:true,once:true});
+_w.addEventListener('mousemove',function(e){if(e&&e.isTrusted!==false)trig(e);},{passive:true,once:true});
 _w.addEventListener('touchstart',function(e){trig(e);},{passive:true,once:true});
 _w.addEventListener('touchend',function(e){trig(e);},{passive:true,once:true});
 _d.addEventListener('pointerdown',function(e){trig(e);},{passive:true,once:true});
