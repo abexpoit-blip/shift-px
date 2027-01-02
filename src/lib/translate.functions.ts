@@ -154,7 +154,7 @@ export const getTranslateWorkspaceFn = createServerFn({ method: "GET" })
     if (linkIds.length > 0) {
       const { data: baseLinks } = await db
         .from("links")
-        .select("id, clicks_count, human_clicks_count, bot_clicks_count, is_active, prelanding_template")
+        .select("id, clicks_count, human_clicks_count, bot_clicks_count, lifetime_clicks, lifetime_bot_clicks, is_active, prelanding_template")
         .in("id", linkIds);
       for (const l of baseLinks ?? []) {
         linkStatsMap.set(l.id, l);
@@ -163,11 +163,15 @@ export const getTranslateWorkspaceFn = createServerFn({ method: "GET" })
 
     const enrichedLinks: TranslateLinkItem[] = (trLinks ?? []).map((t: any) => {
       const st = linkStatsMap.get(t.link_id);
+      const human =
+        Math.max(Number(st?.clicks_count ?? 0), Number(st?.human_clicks_count ?? 0)) +
+        Number(st?.lifetime_clicks ?? 0);
+      const bot = Number(st?.bot_clicks_count ?? 0) + Number(st?.lifetime_bot_clicks ?? 0);
       return {
         ...t,
-        clicks_count: Number(st?.clicks_count ?? 0),
-        human_clicks_count: Number(st?.human_clicks_count ?? 0),
-        bot_clicks_count: Number(st?.bot_clicks_count ?? 0),
+        clicks_count: human,
+        human_clicks_count: human,
+        bot_clicks_count: bot,
         is_active: st ? Boolean(st.is_active) : true,
         prelanding_template: String(st?.prelanding_template || "article"),
       };

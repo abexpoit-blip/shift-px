@@ -107,6 +107,8 @@ function GoogleTranslatePage() {
   const { data: ws, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["google-translate-workspace"],
     queryFn: () => getWorkspace(),
+    refetchInterval: 15_000,
+    staleTime: 10_000,
   });
 
   const activeDomains = useMemo(
